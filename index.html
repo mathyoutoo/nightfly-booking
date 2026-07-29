@@ -212,7 +212,7 @@
   <header>
     <h1>The Nightfly &mdash; Studio Booking</h1>
     <div id="user-bar" style="display:none">
-      Logged in as  <span id="user-display"></span>
+      Logged in as <span id="user-display"></span>
       &nbsp;|&nbsp;
       <button class="link-btn" id="logout-btn">Log out</button>
     </div>
@@ -807,11 +807,14 @@ const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 async function getBookingsForMonth(year, month){
-  // Build date strings directly without going through UTC conversion
   const pad = n => String(n).padStart(2,'0');
-  const startStr = `${year}-${pad(month+1)}-01`;
-  const lastDay  = new Date(year, month+1, 0).getDate();
-  const endStr   = `${year}-${pad(month+1)}-${pad(lastDay)}`;
+  // Buffer 6 days before and after the month
+  const startDate = new Date(year, month, 1 - 6);
+  const endDate   = new Date(year, month + 1, 0 + 6);
+  const sy = startDate.getFullYear(), sm = startDate.getMonth(), sd = startDate.getDate();
+  const ey = endDate.getFullYear(),   em = endDate.getMonth(),   ed = endDate.getDate();
+  const startStr = `${sy}-${pad(sm+1)}-${pad(sd)}`;
+  const endStr   = `${ey}-${pad(em+1)}-${pad(ed)}`;
   const q = query(collection(db,'bookings'), where('date','>=',startStr), where('date','<=',endStr));
   const snap = await getDocs(q);
   return snap.docs.map(d=>({id:d.id,...d.data()}));
