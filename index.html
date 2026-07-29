@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>The Nightfly — Studio Booking</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;500&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -14,10 +15,12 @@
       --muted:     #555;
       --text:      #d4d0c8;
       --bright:    #e8e4d8;
-      --accent:    #c8a96e;
+      --accent:    #0085CA;
       --danger:    #b05a4a;
       --ok:        #5a8a6a;
-      --font-mono: 'Courier New', Courier, monospace;
+      --font-mono: 'Roboto Mono', 'Courier New', monospace;
+      --cal-a:     #e8a838;
+      --cal-b:     #7a9e7e;
     }
 
     body {
@@ -114,17 +117,16 @@
       border-right: 1px solid var(--border); cursor: pointer; position: relative;
     }
     .cal-cell:nth-child(7n) { border-right: none; }
-    .cal-cell.other-month .cal-date { color: var(--muted); }
+    .cal-cell.past-date { opacity: 0.4; pointer-events: none; }
+    .cal-cell.past-date .cal-date { color: var(--muted); }
     .cal-cell.today .cal-date { color: var(--accent); }
     .cal-cell:hover { background: var(--surface); }
     .cal-date { font-size: 11px; margin-bottom: 4px; }
-    .dot-row { display: flex; gap: 3px; flex-wrap: wrap; }
-    .dot {
-      width: 8px; height: 8px; border-radius: 50%;
-    }
-    .dot.studio-a { background: var(--accent); }
-    .dot.studio-b { background: #7ab; }
-    .dot.busy     { background: var(--danger); }
+    .dot-row { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+    .cal-bar-wrap { position: relative; height: 5px; background: var(--border); width: 100%; }
+    .cal-bar { position: absolute; top: 0; height: 5px; min-width: 2px; }
+    .cal-bar.studio-a { background: var(--cal-a); }
+    .cal-bar.studio-b { background: var(--cal-b); }
 
     /* ── Booking list ── */
     .booking-list { display: flex; flex-direction: column; gap: 10px; }
@@ -175,7 +177,17 @@
 
     select option { background: var(--bg); }
 
-    .loading { color: var(--muted); padding: 24px 0; }
+    .eq-chip {
+      display:inline-flex; align-items:center; gap:6px;
+      border:1px solid var(--border); padding:3px 8px; font-size:11px; color:var(--text);
+    }
+    .eq-chip .eq-qty {
+      width:32px; background:transparent; border:none; border-left:1px solid var(--border);
+      color:var(--bright); font:inherit; font-size:11px; padding:0 4px; text-align:center;
+    }
+    .eq-chip .eq-qty:focus { outline:none; }
+    .eq-chip .eq-remove { cursor:pointer; color:var(--muted); background:none; border:none; font:inherit; padding:0; line-height:1; }
+    .eq-chip .eq-remove:hover { color:var(--danger); }
     .empty   { color: var(--muted); padding: 24px 0; font-size: 12px; }
 
     /* ── Custom time picker ── */
@@ -254,9 +266,8 @@
         <button class="btn ghost" id="guest-next">&rarr;</button>
       </div>
       <div style="margin-bottom:10px; font-size:11px; color:var(--muted)">
-        <span class="dot studio-a" style="display:inline-block; vertical-align:middle"></span> Studio A &nbsp;
-        <span class="dot studio-b" style="display:inline-block; vertical-align:middle"></span> Studio B &nbsp;
-        <span style="color:var(--danger)">&#9679;</span> Both booked
+        <span style="display:inline-block;width:16px;height:5px;background:var(--cal-a);vertical-align:middle;margin-right:4px;"></span> Studio A &nbsp;
+        <span style="display:inline-block;width:16px;height:5px;background:var(--cal-b);vertical-align:middle;margin-right:4px;"></span> Studio B
       </div>
       <div id="guest-cal-grid" class="cal-grid"></div>
       <p style="margin-top:16px; font-size:11px; color:var(--muted)">Sign in for booking access.</p>
@@ -318,8 +329,14 @@
             <textarea id="nb-notes"></textarea>
           </div>
           <div class="field">
-            <label>Equipment reservations</label>
-            <div id="nb-equipment-list" style="margin-bottom:8px; font-size:11px; color:var(--muted)">Loading equipment…</div>
+            <label>Microphones</label>
+            <select id="nb-mic-pick"><option value="">— add a microphone —</option></select>
+            <div id="nb-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+          <div class="field">
+            <label>Instruments &amp; Amps</label>
+            <select id="nb-inst-pick"><option value="">— add an instrument or amp —</option></select>
+            <div id="nb-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
           </div>
           <button class="btn" id="nb-submit">Create Booking</button>
           <div class="msg" id="nb-msg"></div>
@@ -393,8 +410,14 @@
             <div id="anb-services-list" style="font-size:11px;color:var(--muted)">Loading…</div>
           </div>
           <div class="field">
-            <label>Equipment reservations</label>
-            <div id="anb-equipment-list" style="font-size:11px;color:var(--muted)">Loading equipment…</div>
+            <label>Microphones</label>
+            <select id="anb-mic-pick"><option value="">— add a microphone —</option></select>
+            <div id="anb-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+          <div class="field">
+            <label>Instruments &amp; Amps</label>
+            <select id="anb-inst-pick"><option value="">— add an instrument or amp —</option></select>
+            <div id="anb-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
           </div>
           <div class="field"><label>Notes</label><textarea id="anb-notes"></textarea></div>
           <button class="btn" id="anb-submit">Create Booking</button>
@@ -429,16 +452,31 @@
       <!-- Equipment -->
       <div id="a-equipment" class="tab-content">
         <p class="section-head">Equipment Inventory</p>
-        <div class="form-block" style="max-width:480px;margin-bottom:24px;">
-          <div class="field"><label>Name</label><input type="text" id="eq-name" /></div>
+        <div class="form-block" style="max-width:560px;margin-bottom:24px;">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <div class="field" style="flex:2;min-width:160px;"><label>Name</label><input type="text" id="eq-name" /></div>
+            <div class="field" style="flex:1;min-width:80px;"><label>Qty</label><input type="number" id="eq-qty" value="1" min="1" style="width:100%" /></div>
+          </div>
           <div class="field">
             <label>Category</label>
             <select id="eq-cat">
-              <option>Microphone</option><option>Instrument</option>
-              <option>Guitar Pedal</option><option>Effects Processor</option><option>Other</option>
+              <option>Microphone — Dynamic</option>
+              <option>Microphone — Ribbon</option>
+              <option>Microphone — Condenser/Tube</option>
+              <option>Microphone — DI/Misc.</option>
+              <option>Guitar</option>
+              <option>Bass</option>
+              <option>Keys/Synth</option>
+              <option>Guitar Amp</option>
+              <option>Bass Amp</option>
+              <option>Other</option>
             </select>
           </div>
-          <div class="field"><label>Notes</label><input type="text" id="eq-notes" /></div>
+          <div class="field"><label>Status note (optional — e.g. "in the shop until Aug 15")</label><input type="text" id="eq-notes" /></div>
+          <div class="field" style="display:flex;align-items:center;gap:10px;">
+            <input type="checkbox" id="eq-available" checked style="width:auto" />
+            <label for="eq-available" style="display:inline;text-transform:none;font-size:12px;color:var(--text);letter-spacing:0;">Available for reservation</label>
+          </div>
           <button class="btn" id="eq-add">Add Item</button>
           <div class="msg" id="eq-msg"></div>
         </div>
@@ -769,10 +807,11 @@ const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 async function getBookingsForMonth(year, month){
-  const start = new Date(year,month,1);
-  const end   = new Date(year,month+1,0);
-  const startStr = start.toISOString().slice(0,10);
-  const endStr   = end.toISOString().slice(0,10);
+  // Build date strings directly without going through UTC conversion
+  const pad = n => String(n).padStart(2,'0');
+  const startStr = `${year}-${pad(month+1)}-01`;
+  const lastDay  = new Date(year, month+1, 0).getDate();
+  const endStr   = `${year}-${pad(month+1)}-${pad(lastDay)}`;
   const q = query(collection(db,'bookings'), where('date','>=',startStr), where('date','<=',endStr));
   const snap = await getDocs(q);
   return snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -807,13 +846,22 @@ function buildCalGrid(containerId, year, month, bookings, onClick){
     else{ day=i-first+1; dateStr=new Date(year,month,day).toISOString().slice(0,10); }
 
     const cell=document.createElement('div');
-    cell.className='cal-cell'+(inMonth?'':' other-month')+(dateStr===today?' today':'');
+    const isPast = dateStr < today;
+    cell.className='cal-cell'+(inMonth?'':' other-month')+(dateStr===today?' today':'')+(isPast?' past-date':'');
     const bs=byDate[dateStr]||[];
-    const hasA=bs.some(b=>b.room==='A'), hasB=bs.some(b=>b.room==='B');
-    cell.innerHTML=`<div class="cal-date">${day}</div><div class="dot-row">${
-      hasA&&hasB?'<span class="dot busy"></span>':
-      (hasA?'<span class="dot studio-a"></span>':(hasB?'<span class="dot studio-b"></span>':''))
-    }</div>`;
+
+    cell.innerHTML=`<div class="cal-date">${day}</div><div class="dot-row">
+      <div class="cal-bar-wrap">${bs.filter(b=>b.room==='A').map(b=>{
+        const left=Math.round(timeToMin(b.startTime)/1440*100);
+        const width=Math.round((timeToMin(b.endTime)-timeToMin(b.startTime))/1440*100);
+        return `<div class="cal-bar studio-a" style="left:${left}%;width:${Math.max(width,2)}%"></div>`;
+      }).join('')}</div>
+      <div class="cal-bar-wrap">${bs.filter(b=>b.room==='B').map(b=>{
+        const left=Math.round(timeToMin(b.startTime)/1440*100);
+        const width=Math.round((timeToMin(b.endTime)-timeToMin(b.startTime))/1440*100);
+        return `<div class="cal-bar studio-b" style="left:${left}%;width:${Math.max(width,2)}%"></div>`;
+      }).join('')}</div>
+    </div>`;
     cell.addEventListener('click',()=>onClick(dateStr,bs));
     container.appendChild(cell);
   }
@@ -841,12 +889,13 @@ $('guest-next').onclick = ()=>{ calMonth.setMonth(calMonth.getMonth()+1); render
 // ════════════════════════════════════
 // TRUSTED VIEW
 // ════════════════════════════════════
-let nbStartPicker, nbEndPicker;
+let nbStartPicker, nbEndPicker, getNbEquipment;
 async function initTrusted(){
   renderTrustedCal();
-  loadEquipmentCheckboxes('nb-equipment-list','nb-eq-');
   nbStartPicker = buildTimePicker('nb-start-picker');
   nbEndPicker   = buildTimePicker('nb-end-picker');
+  $('nb-date').min = easternDateString();
+  getNbEquipment = await initEquipmentPickers('nb-mic-pick','nb-mic-chips','nb-inst-pick','nb-inst-chips');
   let nbAllDay = false;
   $('nb-allday').onclick = () => {
     nbAllDay = !nbAllDay;
@@ -856,7 +905,6 @@ async function initTrusted(){
     $('nb-allday').style.borderColor = nbAllDay ? 'var(--accent)' : '';
     $('nb-allday').style.color       = nbAllDay ? 'var(--accent)' : '';
   };
-  // expose for submit handler
   window._nbAllDay = () => nbAllDay;
 }
 
@@ -913,9 +961,9 @@ $('nb-submit').onclick = async () => {
   const conflict = await checkConflict(room,date,start,end,null);
   if(conflict){ msg('nb-msg','Conflict: Studio '+room+' is already booked during that time.'); return; }
 
-  const eqIds = getCheckedEquipment('nb-eq-');
-  const eqConflict = await checkEquipmentConflict(eqIds,date,start,end,null);
-  if(eqConflict){ msg('nb-msg','Conflict: '+eqConflict+' is already reserved during that time.'); return; }
+  const eqReservations = getNbEquipment();
+  const eqConflict = await checkEquipmentConflict(eqReservations,date,start,end,null);
+  if(eqConflict){ msg('nb-msg','Conflict: '+eqConflict); return; }
 
   const profile = await getUserRole(currentUser.uid);
   await addDoc(collection(db,'bookings'),{
@@ -923,26 +971,37 @@ $('nb-submit').onclick = async () => {
     notes: $('nb-notes').value.trim(),
     bookedBy: currentUser.uid,
     bookedByName: profile?.displayName || currentUser.email,
-    equipmentIds: eqIds,
+    equipmentReservations: eqReservations,
     createdAt: Timestamp.now()
   });
   msg('nb-msg','Booking created.','ok');
+  // Reset all fields
   ['nb-client','nb-date','nb-notes'].forEach(id=>$(id).value='');
-  document.querySelectorAll('[id^="nb-eq-"]').forEach(cb=>cb.checked=false);
+  $('nb-room').selectedIndex=0;
+  $('nb-mic-chips').innerHTML=''; $('nb-inst-chips').innerHTML='';
+  $('nb-mic-pick').selectedIndex=0; $('nb-inst-pick').selectedIndex=0;
+  // Re-init equipment picker state (clears chip map)
+  getNbEquipment = await initEquipmentPickers('nb-mic-pick','nb-mic-chips','nb-inst-pick','nb-inst-chips');
+  // Reset time pickers to default
+  nbStartPicker.setValue('09:00'); nbEndPicker.setValue('17:00');
+  // Reset all-day if active
+  if(window._nbAllDay()){ $('nb-allday').click(); }
+  renderTrustedCal();
 };
 
 // ════════════════════════════════════
 // ADMIN VIEW
 // ════════════════════════════════════
-let anbStartPicker, anbEndPicker;
+let anbStartPicker, anbEndPicker, getAnbEquipment;
 async function initAdmin(){
   renderAdminCal();
   loadBillingClassesSelect('anb-billing');
   loadServicesCheckboxes('anb-services-list','anb-svc-');
-  loadEquipmentCheckboxes('anb-equipment-list','anb-eq-');
   loadStaffSelect('anb-staff');
   anbStartPicker = buildTimePicker('anb-start-picker');
   anbEndPicker   = buildTimePicker('anb-end-picker');
+  $('anb-date').min = easternDateString();
+  getAnbEquipment = await initEquipmentPickers('anb-mic-pick','anb-mic-chips','anb-inst-pick','anb-inst-chips');
   let anbAllDay = false;
   $('anb-allday').onclick = () => {
     anbAllDay = !anbAllDay;
@@ -1018,9 +1077,9 @@ $('anb-submit').onclick = async () => {
   const conflict=await checkConflict(room,date,start,end,null);
   if(conflict){ msg('anb-msg','Conflict: Studio '+room+' already booked during that time.'); return; }
 
-  const eqIds=getCheckedEquipment('anb-eq-');
-  const eqConflict=await checkEquipmentConflict(eqIds,date,start,end,null);
-  if(eqConflict){ msg('anb-msg','Conflict: '+eqConflict+' already reserved during that time.'); return; }
+  const eqReservations=getAnbEquipment();
+  const eqConflict=await checkEquipmentConflict(eqReservations,date,start,end,null);
+  if(eqConflict){ msg('anb-msg','Conflict: '+eqConflict); return; }
 
   // resolve rate from billing class if not overridden
   let rate = rateRaw ? parseFloat(rateRaw) : null;
@@ -1039,14 +1098,21 @@ $('anb-submit').onclick = async () => {
     notes:$('anb-notes').value.trim(),
     bookedBy: currentUser.uid,
     bookedByName: currentUserDoc?.displayName||currentUser.email,
-    staffIds, serviceIds:svcIds, equipmentIds:eqIds,
+    staffIds, serviceIds:svcIds, equipmentReservations:eqReservations,
     createdAt: Timestamp.now()
   });
   msg('anb-msg','Booking created.','ok');
   ['anb-client','anb-date','anb-notes','anb-rate'].forEach(id=>$(id).value='');
+  $('anb-room').selectedIndex=0;
   $('anb-billing').selectedIndex=0;
-  document.querySelectorAll('[id^="anb-eq-"],[id^="anb-svc-"]').forEach(cb=>cb.checked=false);
+  $('anb-mic-chips').innerHTML=''; $('anb-inst-chips').innerHTML='';
+  $('anb-mic-pick').selectedIndex=0; $('anb-inst-pick').selectedIndex=0;
+  getAnbEquipment = await initEquipmentPickers('anb-mic-pick','anb-mic-chips','anb-inst-pick','anb-inst-chips');
+  anbStartPicker.setValue('09:00'); anbEndPicker.setValue('17:00');
+  if(window._anbAllDay()){ $('anb-allday').click(); }
+  document.querySelectorAll('[id^="anb-svc-"]').forEach(cb=>cb.checked=false);
   Array.from($('anb-staff').options).forEach(o=>o.selected=false);
+  renderAdminCal();
 };
 
 // ── Booking detail panel ─────────────────────────────────────────────
@@ -1067,7 +1133,8 @@ function openBookingDetail(b, isAdmin){
     ? `<button class="btn" onclick="window._editBooking('${b.id}')">Edit</button>
        <button class="btn danger" onclick="window._deleteBooking('${b.id}')">Delete</button>`
     : (currentUser&&b.bookedBy===currentUser.uid
-        ? `<button class="btn danger" onclick="window._deleteBooking('${b.id}')">Cancel booking</button>`
+        ? `<button class="btn" onclick="window._editBooking('${b.id}')">Edit</button>
+           <button class="btn danger" onclick="window._deleteBooking('${b.id}')">Cancel booking</button>`
         : '');
   openPanel(b.client, html, actions);
 }
@@ -1080,9 +1147,116 @@ window._deleteBooking = async (id) => {
   else { renderTrustedCal(); loadMyBookings(); }
 };
 
-window._editBooking = (id) => {
-  // Switch to new-booking tab pre-filled — full edit form is next iteration
-  alert('Edit form coming in next build. For now, delete and re-create the booking.');
+window._editBooking = async (bookingId) => {
+  const snap = await getDoc(doc(db,'bookings',bookingId));
+  if(!snap.exists()){ alert('Booking not found.'); return; }
+  const b = {id:snap.id,...snap.data()};
+  const isAdmin = currentRole==='admin';
+
+  // Build billing class options for admin
+  let bcOptions='<option value="">— select —</option>';
+  if(isAdmin){
+    const bcSnap=await getDocs(collection(db,'billingClasses'));
+    bcSnap.docs.forEach(d=>{ bcOptions+=`<option value="${d.data().label}" ${b.billingClass===d.data().label?'selected':''}>${d.data().label} (${fmtMoney(d.data().rate)})</option>`; });
+  }
+
+  // Build staff options for admin
+  let staffOptions='';
+  if(isAdmin){
+    const uSnap=await getDocs(query(collection(db,'users'),where('role','in',['trusted','admin'])));
+    uSnap.docs.forEach(d=>{ staffOptions+=`<option value="${d.id}" ${(b.staffIds||[]).includes(d.id)?'selected':''}>${d.data().displayName||d.data().email||d.id}</option>`; });
+  }
+
+  const formHtml=`
+    <div class="field"><label>Client / Project</label><input type="text" id="edit-client" value="${b.client||''}"></div>
+    <div class="field"><label>Studio</label><select id="edit-room">
+      <option value="A" ${b.room==='A'?'selected':''}>Studio A</option>
+      <option value="B" ${b.room==='B'?'selected':''}>Studio B</option>
+    </select></div>
+    <div class="field"><label>Date</label><input type="date" id="edit-date" value="${b.date||''}" min="${easternDateString()}"></div>
+    <div class="field"><label>Start time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-start-picker"></div></div>
+    <div class="field"><label>End time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-end-picker"></div></div>
+    <div class="field"><label>Notes</label><textarea id="edit-notes">${b.notes||''}</textarea></div>
+    <div class="field"><label>Microphones</label>
+      <select id="edit-mic-pick"><option value="">— add a microphone —</option></select>
+      <div id="edit-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+    <div class="field"><label>Instruments &amp; Amps</label>
+      <select id="edit-inst-pick"><option value="">— add an instrument or amp —</option></select>
+      <div id="edit-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+    ${isAdmin?`
+    <div class="field"><label>Billing class</label><select id="edit-billing">${bcOptions}</select></div>
+    <div class="field"><label>Rate (override)</label><input type="number" id="edit-rate" value="${b.rate||''}" min="0" step="0.01"></div>
+    <div class="field"><label>Assign staff</label><select id="edit-staff" multiple style="height:80px">${staffOptions}</select></div>`:''}
+    <div class="msg" id="edit-msg"></div>`;
+
+  openPanel('Edit Booking', formHtml,
+    `<button class="btn" id="edit-save-btn">Save changes</button>
+     <button class="btn ghost" id="edit-cancel-btn">Cancel</button>`);
+
+  // Wire time pickers
+  const editStart = buildTimePicker('edit-start-picker');
+  const editEnd   = buildTimePicker('edit-end-picker');
+  editStart.setValue(b.startTime||'');
+  editEnd.setValue(b.endTime||'');
+
+  // Wire equipment pickers pre-filled with existing reservations
+  const getEditEquipment = await initEquipmentPickers(
+    'edit-mic-pick','edit-mic-chips','edit-inst-pick','edit-inst-chips',
+    b.equipmentReservations||[]
+  );
+
+  $('edit-cancel-btn').onclick = () => openBookingDetail(b, isAdmin);
+
+  $('edit-save-btn').onclick = async () => {
+    const client   = $('edit-client').value.trim();
+    const room     = $('edit-room').value;
+    const date     = $('edit-date').value;
+    const start    = editStart.getValue();
+    const end      = editEnd.getValue();
+    const notes    = $('edit-notes').value.trim();
+
+    if(!client||!date||!start||!end){ msg('edit-msg','Client, date and times are required.'); return; }
+    if(!start||!end){ msg('edit-msg','Could not parse a time. Try "3:00 PM" or "15:00".'); return; }
+    if(timeToMin(start)>=timeToMin(end)){ msg('edit-msg','End time must be after start time.'); return; }
+
+    // Confirmation if date or time changed
+    const timeChanged = date!==b.date || start!==b.startTime || end!==b.endTime || room!==b.room;
+    if(timeChanged){
+      const oldStr = `${b.date} ${b.startTime}–${b.endTime} Studio ${b.room}`;
+      const newStr = `${date} ${start}–${end} Studio ${room}`;
+      if(!confirm(`Change booking from:\n  ${oldStr}\nto:\n  ${newStr}\n\nConfirm?`)) return;
+    }
+
+    // Conflict check (exclude self)
+    const conflict = await checkConflict(room,date,start,end,bookingId);
+    if(conflict){ msg('edit-msg','Conflict: Studio '+room+' is already booked during that time.'); return; }
+
+    const eqReservations = getEditEquipment();
+    const eqConflict = await checkEquipmentConflict(eqReservations,date,start,end,bookingId);
+    if(eqConflict){ msg('edit-msg','Conflict: '+eqConflict); return; }
+
+    const updates = { client, room, date, startTime:start, endTime:end, notes, equipmentReservations:eqReservations };
+
+    if(isAdmin){
+      const billing = $('edit-billing').value;
+      const rateRaw = $('edit-rate').value;
+      let rate = rateRaw ? parseFloat(rateRaw) : null;
+      if(!rate && billing){
+        const bcSnap=await getDocs(query(collection(db,'billingClasses'),where('label','==',billing)));
+        if(!bcSnap.empty) rate=bcSnap.docs[0].data().rate;
+      }
+      updates.billingClass = billing||null;
+      updates.rate = rate||null;
+      updates.staffIds = Array.from($('edit-staff').selectedOptions).map(o=>o.value);
+    }
+
+    await updateDoc(doc(db,'bookings',bookingId), updates);
+    $('detail-panel').classList.remove('open');
+    if(currentRole==='admin'){ renderAdminCal(); loadAllBookings(); }
+    else { renderTrustedCal(); loadMyBookings(); }
+  };
 };
 
 // ════════════════════════════════════
@@ -1099,19 +1273,36 @@ async function checkConflict(room, date, start, end, excludeId){
   return false;
 }
 
-async function checkEquipmentConflict(eqIds, date, start, end, excludeId){
-  if(!eqIds.length) return null;
+async function checkEquipmentConflict(eqReservations, date, start, end, excludeId){
+  // eqReservations: [{id, qty}, ...]
+  if(!eqReservations.length) return null;
+
+  // fetch all bookings on this date that overlap
   const q=query(collection(db,'bookings'),where('date','==',date));
   const snap=await getDocs(q);
+
+  // tally reserved quantities per item across overlapping bookings
+  const reserved={};
   for(const d of snap.docs){
     if(d.id===excludeId) continue;
     const b=d.data();
     if(!overlaps(start,end,b.startTime,b.endTime)) continue;
-    const shared=(b.equipmentIds||[]).filter(id=>eqIds.includes(id));
-    if(shared.length){
-      // get name of first conflicting item
-      const eqDoc=await getDoc(doc(db,'equipment',shared[0]));
-      return eqDoc.exists()?eqDoc.data().name:shared[0];
+    for(const r of (b.equipmentReservations||[])){
+      reserved[r.id]=(reserved[r.id]||0)+r.qty;
+    }
+  }
+
+  // check each requested item against available quantity
+  for(const r of eqReservations){
+    const eqDoc=await getDoc(doc(db,'equipment',r.id));
+    if(!eqDoc.exists()) continue;
+    const e=eqDoc.data();
+    if(!e.available) return `${e.name} is currently unavailable`;
+    const totalQty=e.qty||1;
+    const alreadyReserved=reserved[r.id]||0;
+    if(alreadyReserved+r.qty>totalQty){
+      const remaining=totalQty-alreadyReserved;
+      return `${e.name}: only ${remaining} of ${totalQty} available during that time`;
     }
   }
   return null;
@@ -1120,39 +1311,115 @@ async function checkEquipmentConflict(eqIds, date, start, end, excludeId){
 // ════════════════════════════════════
 // EQUIPMENT
 // ════════════════════════════════════
-async function loadEquipmentCheckboxes(containerId, prefix){
-  const container=$(containerId);
+// ── Equipment dropdown + chip picker ────────────────────────────────
+// Cache of all equipment docs: { id, name, category, qty, available }
+let _eqCache = null;
+async function getEquipmentCache(){
+  if(_eqCache) return _eqCache;
   const snap=await getDocs(query(collection(db,'equipment'),orderBy('category')));
-  if(snap.empty){ container.textContent='No equipment on file.'; return; }
-  container.innerHTML='';
-  snap.docs.forEach(d=>{
-    const e=d.data();
-    const label=document.createElement('label');
-    label.style.cssText='display:block;font-size:11px;color:var(--text);margin-bottom:4px;cursor:pointer;';
-    label.innerHTML=`<input type="checkbox" id="${prefix}${d.id}" value="${d.id}" style="margin-right:6px;"> ${e.name} <span style="color:var(--muted)">(${e.category})</span>`;
-    container.appendChild(label);
-  });
+  _eqCache=snap.docs.map(d=>({id:d.id,...d.data()})).filter(e=>e.available!==false);
+  return _eqCache;
 }
 
+const MIC_CATS  = ['Microphone — Dynamic','Microphone — Ribbon','Microphone — Condenser/Tube','Microphone — DI/Misc.'];
+const INST_CATS = ['Guitar','Bass','Keys/Synth','Guitar Amp','Bass Amp','Other'];
+
+async function initEquipmentPickers(micSelId, micChipsId, instSelId, instChipsId, reservations=[]){
+  const items = await getEquipmentCache();
+
+  function populateSel(selId, cats){
+    const sel=$(selId); sel.innerHTML='<option value="">— select —</option>';
+    let lastCat='';
+    items.filter(e=>cats.includes(e.category)).forEach(e=>{
+      if(e.category!==lastCat){
+        const og=document.createElement('optgroup');
+        og.label=e.category; sel.appendChild(og); lastCat=e.category;
+      }
+      const o=document.createElement('option');
+      o.value=e.id; o.textContent=e.name+(e.qty>1?` (×${e.qty})`:'');
+      sel.appendChild(o);
+    });
+  }
+  populateSel(micSelId,  MIC_CATS);
+  populateSel(instSelId, INST_CATS);
+
+  // chip state: Map<id, qty>
+  const state = new Map();
+
+  // pre-populate from existing reservations
+  for(const r of reservations){
+    const item=items.find(e=>e.id===r.id);
+    if(item) state.set(r.id,{name:item.name,qty:r.qty,max:item.qty||1});
+  }
+
+  function renderChips(chipsId, cats){
+    const container=$(chipsId); container.innerHTML='';
+    state.forEach(({name,qty,max},id)=>{
+      const item=items.find(e=>e.id===id);
+      if(!item||!cats.includes(item.category)) return;
+      const chip=document.createElement('div'); chip.className='eq-chip';
+      chip.innerHTML=`<span>${name}</span>${max>1?`<input class="eq-qty" type="number" value="${qty}" min="1" max="${max}" data-id="${id}">`:''}<button class="eq-remove" data-id="${id}" title="Remove">✕</button>`;
+      chip.querySelector('.eq-remove').onclick=e=>{ state.delete(e.currentTarget.dataset.id); renderChips(micChipsId,MIC_CATS); renderChips(instChipsId,INST_CATS); };
+      if(max>1) chip.querySelector('.eq-qty').oninput=e=>{ const s=state.get(e.target.dataset.id); if(s) s.qty=parseInt(e.target.value)||1; };
+      container.appendChild(chip);
+    });
+  }
+
+  function onSelect(selId, cats, chipsId){
+    const sel=$(selId);
+    sel.addEventListener('change',()=>{
+      const id=sel.value; if(!id){ return; }
+      const item=items.find(e=>e.id===id);
+      if(!item) return;
+      if(!state.has(id)) state.set(id,{name:item.name,qty:1,max:item.qty||1});
+      sel.value='';
+      renderChips(micChipsId,MIC_CATS); renderChips(instChipsId,INST_CATS);
+    });
+  }
+  onSelect(micSelId,  MIC_CATS,  micChipsId);
+  onSelect(instSelId, INST_CATS, instChipsId);
+
+  // render pre-populated chips
+  renderChips(micChipsId, MIC_CATS);
+  renderChips(instChipsId, INST_CATS);
+
+  // getter
+  return ()=>[...state.entries()].map(([id,{qty}])=>({id,qty}));
+}
+
+// Legacy stub — no longer used for checkboxes but kept for services
 function getCheckedEquipment(prefix){
-  return Array.from(document.querySelectorAll(`[id^="${prefix}"]`))
-    .filter(cb=>cb.checked).map(cb=>cb.value);
+  return Array.from(document.querySelectorAll(`[id^="${prefix}"]:not([id*="qty"])`))
+    .filter(cb=>cb.type==='checkbox'&&cb.checked)
+    .map(cb=>{
+      const qtyEl=document.getElementById(prefix+'qty-'+cb.value);
+      return {id:cb.value, qty:qtyEl?parseInt(qtyEl.value)||1:1};
+    });
 }
 
 async function loadEquipmentAdmin(){
   const snap=await getDocs(query(collection(db,'equipment'),orderBy('category')));
   const list=$('eq-list');
   list.innerHTML='';
+  let lastCat='';
   snap.docs.forEach(d=>{
     const e=d.data();
+    if(e.category!==lastCat){
+      const hd=document.createElement('div');
+      hd.style.cssText='font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;';
+      hd.textContent=e.category;
+      list.appendChild(hd);
+      lastCat=e.category;
+    }
     const row=document.createElement('div');
-    row.className='detail-row';
-    row.style.cursor='default';
-    row.innerHTML=`<span class="dr-label">${e.category}</span>
-      <span class="dr-val" style="display:flex;gap:8px;align-items:center;">
-        ${e.name}
-        <button class="btn danger" style="padding:2px 8px;font-size:10px;" onclick="window._deleteEq('${d.id}')">Remove</button>
-      </span>`;
+    row.style.cssText='display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap;';
+    row.innerHTML=`
+      <span style="flex:1;color:${e.available===false?'var(--muted)':'var(--bright)'};${e.available===false?'text-decoration:line-through;':''}">${e.name}</span>
+      <span style="color:var(--muted);font-size:11px;">×${e.qty||1}</span>
+      ${e.statusNote?`<span style="color:var(--danger);font-size:10px;letter-spacing:.04em;">${e.statusNote}</span>`:''}
+      <button class="btn ghost" style="padding:2px 8px;font-size:10px;" onclick="window._toggleEqAvail('${d.id}',${!e.available})">${e.available===false?'Mark available':'Mark unavailable'}</button>
+      <button class="btn ghost" style="padding:2px 8px;font-size:10px;" onclick="window._editEqNote('${d.id}','${(e.statusNote||'').replace(/'/g,"\\'")}')">Note</button>
+      <button class="btn danger" style="padding:2px 8px;font-size:10px;" onclick="window._deleteEq('${d.id}')">Remove</button>`;
     list.appendChild(row);
   });
 }
@@ -1160,15 +1427,28 @@ async function loadEquipmentAdmin(){
 $('eq-add').onclick = async () => {
   const name=$('eq-name').value.trim();
   const cat=$('eq-cat').value;
+  const qty=parseInt($('eq-qty').value)||1;
+  const statusNote=$('eq-notes').value.trim();
+  const available=$('eq-available').checked;
   if(!name){ msg('eq-msg','Name required.'); return; }
-  await addDoc(collection(db,'equipment'),{name,category:cat,notes:$('eq-notes').value.trim()});
+  await addDoc(collection(db,'equipment'),{name, category:cat, qty, statusNote, available});
   msg('eq-msg','Added.','ok');
-  $('eq-name').value=''; $('eq-notes').value='';
+  $('eq-name').value=''; $('eq-notes').value=''; $('eq-qty').value='1'; $('eq-available').checked=true;
   loadEquipmentAdmin();
 };
 window._deleteEq = async id => {
   if(!confirm('Remove this item?')) return;
   await deleteDoc(doc(db,'equipment',id));
+  loadEquipmentAdmin();
+};
+window._toggleEqAvail = async (id, newVal) => {
+  await updateDoc(doc(db,'equipment',id),{available:newVal});
+  loadEquipmentAdmin();
+};
+window._editEqNote = async (id, current) => {
+  const note=prompt('Status note (leave blank to clear):',current);
+  if(note===null) return;
+  await updateDoc(doc(db,'equipment',id),{statusNote:note.trim()});
   loadEquipmentAdmin();
 };
 
