@@ -958,7 +958,7 @@ async function renderTrustedCal(){
     });
     if(!html) html='<p class="empty">No bookings.</p>';
     openPanel(dateStr, html,
-      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="t-new-booking" data-field="nb-date">Book this date</button>`
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="t-new-booking" data-field="nb-date">BOOK</button>`
     );
   });
 }
@@ -1072,7 +1072,7 @@ async function renderAdminCal(){
     });
     if(!html) html='<p class="empty">No bookings.</p>';
     openPanel(dateStr, html,
-      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="a-new-booking" data-field="anb-date">Book this date</button>`
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="a-new-booking" data-field="anb-date">BOOK</button>`
     );
   });
 }
