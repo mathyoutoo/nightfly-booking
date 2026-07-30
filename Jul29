@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Nightfly — Studio Booking</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0e0e0e;
+      --surface:   #1a1a1a;
+      --border:    #2e2e2e;
+      --muted:     #555;
+      --text:      #d4d0c8;
+      --bright:    #e8e4d8;
+      --accent:    #0085CA;
+      --danger:    #b05a4a;
+      --ok:        #5a8a6a;
+      --font-mono: 'Roboto Mono', 'Courier New', monospace;
+      --cal-a:     #e8a838;
+      --cal-b:     #7a9e7e;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    #app { display: flex; flex-direction: column; min-height: 100vh; }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    header h1 { font-size: 13px; letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
+    header #user-bar { color: var(--muted); font-size: 12px; }
+    header #user-bar span { color: var(--text); }
+    header button.link-btn {
+      background: none; border: none; color: var(--accent);
+      font: inherit; cursor: pointer; padding: 0; text-decoration: underline;
+    }
+
+    main { flex: 1; padding: 24px; max-width: 960px; width: 100%; margin: 0 auto; }
+
+    /* ── Screens ── */
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ── Forms ── */
+    .form-block { max-width: 360px; }
+    .form-block h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 20px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      color: var(--bright); font: inherit; padding: 7px 10px;
+      outline: none; border-radius: 0;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+    .field textarea { resize: vertical; min-height: 80px; }
+
+    .btn {
+      display: inline-block; padding: 7px 18px;
+      background: none; border: 1px solid var(--accent);
+      color: var(--accent); font: inherit; cursor: pointer;
+      letter-spacing: .08em; text-transform: uppercase; font-size: 11px;
+    }
+    .btn:hover { background: var(--accent); color: var(--bg); }
+    .btn.danger { border-color: var(--danger); color: var(--danger); }
+    .btn.danger:hover { background: var(--danger); color: var(--bg); }
+    .btn.ghost { border-color: var(--border); color: var(--muted); }
+    .btn.ghost:hover { border-color: var(--text); color: var(--text); background: none; }
+
+    .msg { margin-top: 12px; font-size: 12px; }
+    .msg.err { color: var(--danger); }
+    .msg.ok  { color: var(--ok); }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 24px; gap: 0; }
+    .tab-btn {
+      background: none; border: none; border-bottom: 2px solid transparent;
+      color: var(--muted); font: inherit; font-size: 11px; letter-spacing: .1em;
+      text-transform: uppercase; padding: 8px 16px; cursor: pointer;
+      margin-bottom: -1px;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Calendar grid ── */
+    #cal-header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+    #cal-header h2 { font-size: 13px; color: var(--bright); letter-spacing: .06em; }
+    #cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      border: 1px solid var(--border);
+    }
+    .cal-day-name {
+      text-align: center; font-size: 10px; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted);
+      padding: 6px 0; border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+    .cal-day-name:last-child { border-right: none; }
+    .cal-cell {
+      min-height: 72px; padding: 6px; border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border); cursor: pointer; position: relative;
+    }
+    .cal-cell:nth-child(7n) { border-right: none; }
+    .cal-cell.past-date { opacity: 0.4; pointer-events: none; }
+    .cal-cell.past-date .cal-date { color: var(--muted); }
+    .cal-cell.today .cal-date { color: var(--accent); }
+    .cal-cell:hover { background: var(--surface); }
+    .cal-date { font-size: 11px; margin-bottom: 4px; }
+    .dot-row { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+    .cal-bar-wrap { position: relative; height: 5px; background: var(--border); width: 100%; }
+    .cal-bar { position: absolute; top: 0; height: 5px; min-width: 2px; }
+    .cal-bar.studio-a { background: var(--cal-a); }
+    .cal-bar.studio-b { background: var(--cal-b); }
+
+    /* ── Booking list ── */
+    .booking-list { display: flex; flex-direction: column; gap: 10px; }
+    .booking-card {
+      border: 1px solid var(--border); padding: 14px 16px;
+      background: var(--surface); cursor: pointer;
+    }
+    .booking-card:hover { border-color: var(--muted); }
+    .booking-card .bc-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .booking-card .bc-title { color: var(--bright); font-size: 13px; }
+    .booking-card .bc-date  { color: var(--muted); font-size: 11px; }
+    .booking-card .bc-meta  { color: var(--muted); font-size: 11px; }
+    .booking-card .bc-room  { color: var(--accent); }
+
+    /* ── Detail panel ── */
+    #detail-panel {
+      position: fixed; top: 0; right: 0; width: 360px; height: 100vh;
+      background: #111; border-left: 1px solid var(--border);
+      overflow-y: auto; padding: 24px; transform: translateX(100%);
+      transition: transform .2s ease; z-index: 100;
+    }
+    #detail-panel.open { transform: translateX(0); }
+    #detail-panel h3 { font-size: 13px; color: var(--accent); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 16px; }
+    .detail-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .detail-row .dr-label { color: var(--muted); }
+    .detail-row .dr-val   { color: var(--bright); text-align: right; max-width: 60%; }
+    .panel-actions { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* ── Revenue table ── */
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: normal; }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--text); }
+    tr:hover td { background: var(--surface); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .positive { color: var(--ok); }
+    .negative { color: var(--danger); }
+
+    /* ── Misc ── */
+    .section-head { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+    .row-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .chip {
+      display: inline-block; padding: 2px 8px; font-size: 10px;
+      letter-spacing: .06em; text-transform: uppercase;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .chip.a { border-color: var(--accent); color: var(--accent); }
+    .chip.b { border-color: #7ab; color: #7ab; }
+
+    select option { background: var(--bg); }
+
+    .eq-chip {
+      display:inline-flex; align-items:center; gap:6px;
+      border:1px solid var(--border); padding:3px 8px; font-size:11px; color:var(--text);
+    }
+    .eq-chip .eq-qty {
+      width:32px; background:transparent; border:none; border-left:1px solid var(--border);
+      color:var(--bright); font:inherit; font-size:11px; padding:0 4px; text-align:center;
+    }
+    .eq-chip .eq-qty:focus { outline:none; }
+    .eq-chip .eq-remove { cursor:pointer; color:var(--muted); background:none; border:none; font:inherit; padding:0; line-height:1; }
+    .eq-chip .eq-remove:hover { color:var(--danger); }
+    .empty   { color: var(--muted); padding: 24px 0; font-size: 12px; }
+
+    /* ── Custom time picker ── */
+    .time-picker { display: flex; gap: 4px; align-items: center; }
+    .time-picker select {
+      width: auto; flex: 1; background: var(--surface); border: 1px solid var(--border);
+      color: var(--bright); font: inherit; padding: 7px 6px; outline: none;
+    }
+    .time-picker select:focus { border-color: var(--accent); }
+    .time-picker .tp-sep { color: var(--muted); padding: 0 2px; }
+    .time-picker input.tp-custom {
+      width: 80px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--bright); font: inherit; padding: 7px 6px; outline: none; text-align: center;
+    }
+    .time-picker input.tp-custom:focus { border-color: var(--accent); }
+    .time-picker input.tp-custom::placeholder { color: var(--muted); font-size: 10px; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>The Nightfly &mdash; Studio Booking</h1>
+    <div id="user-bar" style="display:none">
+      Logged in as <span id="user-display"></span>
+      &nbsp;|&nbsp;
+      <button class="link-btn" id="logout-btn">Log out</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ══ LOGIN SCREEN ══ -->
+    <div id="screen-login" class="screen active">
+      <div class="form-block">
+        <h2>Sign In</h2>
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="login-email" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="login-pass" autocomplete="current-password" />
+        </div>
+        <button class="btn" id="login-btn">Sign in</button>
+        &nbsp;
+        <button class="btn ghost" id="guest-btn">Continue as guest</button>
+        <div class="msg err" id="login-err"></div>
+        <div style="margin-top:14px; font-size:11px; color:var(--muted)">
+          <button class="link-btn" id="reset-btn" style="font-size:11px; color:var(--muted)">Forgot password?</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ RESET PASSWORD ══ -->
+    <div id="screen-reset" class="screen">
+      <div class="form-block">
+        <h2>Reset Password</h2>
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="reset-email" />
+        </div>
+        <button class="btn" id="reset-send-btn">Send reset link</button>
+        &nbsp;
+        <button class="btn ghost" id="reset-back-btn">Back</button>
+        <div class="msg" id="reset-msg"></div>
+      </div>
+    </div>
+
+    <!-- ══ GUEST SCREEN ══ -->
+    <div id="screen-guest" class="screen">
+      <p class="section-head">Availability — <span id="guest-month-label"></span></p>
+      <div id="cal-header">
+        <button class="btn ghost" id="guest-prev">&larr;</button>
+        <h2 id="guest-cal-title"></h2>
+        <button class="btn ghost" id="guest-next">&rarr;</button>
+      </div>
+      <div style="margin-bottom:10px; font-size:11px; color:var(--muted)">
+        <span style="display:inline-block;width:16px;height:5px;background:var(--cal-a);vertical-align:middle;margin-right:4px;"></span> Studio A &nbsp;
+        <span style="display:inline-block;width:16px;height:5px;background:var(--cal-b);vertical-align:middle;margin-right:4px;"></span> Studio B
+      </div>
+      <div id="guest-cal-grid" class="cal-grid"></div>
+      <p style="margin-top:16px; font-size:11px; color:var(--muted)">Sign in for booking access.</p>
+    </div>
+
+    <!-- ══ TRUSTED SCREEN ══ -->
+    <div id="screen-trusted" class="screen">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="t-calendar">Calendar</button>
+        <button class="tab-btn" data-tab="t-my-bookings">My Bookings</button>
+        <button class="tab-btn" data-tab="t-new-booking">New Booking</button>
+      </div>
+
+      <div id="t-calendar" class="tab-content active">
+        <div id="cal-header-t" style="display:flex;align-items:center;gap:16px;margin-bottom:16px;">
+          <button class="btn ghost" id="t-prev">&larr;</button>
+          <h2 id="t-cal-title" style="font-size:13px;color:var(--bright);letter-spacing:.06em;"></h2>
+          <button class="btn ghost" id="t-next">&rarr;</button>
+        </div>
+        <div id="t-cal-grid"></div>
+      </div>
+
+      <div id="t-my-bookings" class="tab-content">
+        <p class="section-head">My Bookings</p>
+        <div id="t-booking-list" class="booking-list"><p class="loading">Loading…</p></div>
+      </div>
+
+      <div id="t-new-booking" class="tab-content">
+        <p class="section-head">New Booking</p>
+        <div class="form-block" style="max-width:480px">
+          <div class="field">
+            <label>Client / Project name</label>
+            <input type="text" id="nb-client" />
+          </div>
+          <div class="field">
+            <label>Studio</label>
+            <select id="nb-room">
+              <option value="A">Studio A</option>
+              <option value="B">Studio B</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Date</label>
+            <input type="date" id="nb-date" />
+          </div>
+          <div class="field">
+            <label>Start time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label>
+            <div class="time-picker" id="nb-start-picker"></div>
+          </div>
+          <div class="field">
+            <label>End time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label>
+            <div class="time-picker" id="nb-end-picker"></div>
+          </div>
+          <div style="margin-bottom:14px;">
+            <button class="btn ghost" id="nb-allday">All Day</button>
+          </div>
+          <div class="field">
+            <label>Notes</label>
+            <textarea id="nb-notes"></textarea>
+          </div>
+          <div class="field">
+            <label>Microphones</label>
+            <select id="nb-mic-pick"><option value="">— add a microphone —</option></select>
+            <div id="nb-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+          <div class="field">
+            <label>Instruments &amp; Amps</label>
+            <select id="nb-inst-pick"><option value="">— add an instrument or amp —</option></select>
+            <div id="nb-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+          <button class="btn" id="nb-submit">Create Booking</button>
+          <div class="msg" id="nb-msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ADMIN SCREEN ══ -->
+    <div id="screen-admin" class="screen">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="a-calendar">Calendar</button>
+        <button class="tab-btn" data-tab="a-bookings">All Bookings</button>
+        <button class="tab-btn" data-tab="a-new-booking">New Booking</button>
+        <button class="tab-btn" data-tab="a-revenue">Revenue</button>
+        <button class="tab-btn" data-tab="a-equipment">Equipment</button>
+        <button class="tab-btn" data-tab="a-users">Users</button>
+        <button class="tab-btn" data-tab="a-services">Services</button>
+      </div>
+
+      <!-- Calendar -->
+      <div id="a-calendar" class="tab-content active">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;">
+          <button class="btn ghost" id="a-prev">&larr;</button>
+          <h2 id="a-cal-title" style="font-size:13px;color:var(--bright);letter-spacing:.06em;"></h2>
+          <button class="btn ghost" id="a-next">&rarr;</button>
+        </div>
+        <div id="a-cal-grid"></div>
+      </div>
+
+      <!-- All Bookings -->
+      <div id="a-bookings" class="tab-content">
+        <p class="section-head">All Bookings</p>
+        <div id="a-booking-list" class="booking-list"><p class="loading">Loading…</p></div>
+      </div>
+
+      <!-- New Booking (admin) -->
+      <div id="a-new-booking" class="tab-content">
+        <p class="section-head">New Booking</p>
+        <div class="form-block" style="max-width:480px">
+          <div class="field"><label>Client / Project</label><input type="text" id="anb-client" /></div>
+          <div class="field">
+            <label>Studio</label>
+            <select id="anb-room"><option value="A">Studio A</option><option value="B">Studio B</option></select>
+          </div>
+          <div class="field"><label>Date</label><input type="date" id="anb-date" /></div>
+          <div class="field">
+            <label>Start time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label>
+            <div class="time-picker" id="anb-start-picker"></div>
+          </div>
+          <div class="field">
+            <label>End time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label>
+            <div class="time-picker" id="anb-end-picker"></div>
+          </div>
+          <div style="margin-bottom:14px;">
+            <button class="btn ghost" id="anb-allday">All Day</button>
+          </div>
+          <div class="field">
+            <label>Billing class</label>
+            <select id="anb-billing"><option value="">— select —</option></select>
+          </div>
+          <div class="field">
+            <label>Rate (override, leave blank for rate-card)</label>
+            <input type="number" id="anb-rate" min="0" step="0.01" placeholder="e.g. 450.00" />
+          </div>
+          <div class="field">
+            <label>Assign staff</label>
+            <select id="anb-staff" multiple style="height:80px"></select>
+          </div>
+          <div class="field">
+            <label>Add-on services</label>
+            <div id="anb-services-list" style="font-size:11px;color:var(--muted)">Loading…</div>
+          </div>
+          <div class="field">
+            <label>Microphones</label>
+            <select id="anb-mic-pick"><option value="">— add a microphone —</option></select>
+            <div id="anb-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+          <div class="field">
+            <label>Instruments &amp; Amps</label>
+            <select id="anb-inst-pick"><option value="">— add an instrument or amp —</option></select>
+            <div id="anb-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+          <div class="field"><label>Notes</label><textarea id="anb-notes"></textarea></div>
+          <button class="btn" id="anb-submit">Create Booking</button>
+          <div class="msg" id="anb-msg"></div>
+        </div>
+      </div>
+
+      <!-- Revenue -->
+      <div id="a-revenue" class="tab-content">
+        <p class="section-head">Revenue &amp; Expenses</p>
+        <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+          <div class="field" style="margin:0">
+            <label>Month</label>
+            <input type="month" id="rev-month" />
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button class="btn" id="rev-load">Load</button>
+          </div>
+        </div>
+        <div id="rev-summary" style="display:flex;gap:24px;margin-bottom:20px;flex-wrap:wrap;"></div>
+        <table id="rev-table">
+          <thead>
+            <tr>
+              <th>Date</th><th>Client</th><th>Room</th><th>Billing class</th>
+              <th class="num">Revenue</th><th class="num">Staff cost</th><th class="num">Net</th>
+            </tr>
+          </thead>
+          <tbody id="rev-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Equipment -->
+      <div id="a-equipment" class="tab-content">
+        <p class="section-head">Equipment Inventory</p>
+        <div class="form-block" style="max-width:560px;margin-bottom:24px;">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <div class="field" style="flex:2;min-width:160px;"><label>Name</label><input type="text" id="eq-name" /></div>
+            <div class="field" style="flex:1;min-width:80px;"><label>Qty</label><input type="number" id="eq-qty" value="1" min="1" style="width:100%" /></div>
+          </div>
+          <div class="field">
+            <label>Category</label>
+            <select id="eq-cat">
+              <option>Microphone — Dynamic</option>
+              <option>Microphone — Ribbon</option>
+              <option>Microphone — Condenser/Tube</option>
+              <option>Microphone — DI/Misc.</option>
+              <option>Guitar</option>
+              <option>Bass</option>
+              <option>Keys/Synth</option>
+              <option>Guitar Amp</option>
+              <option>Bass Amp</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field"><label>Status note (optional — e.g. "in the shop until Aug 15")</label><input type="text" id="eq-notes" /></div>
+          <div class="field" style="display:flex;align-items:center;gap:10px;">
+            <input type="checkbox" id="eq-available" checked style="width:auto" />
+            <label for="eq-available" style="display:inline;text-transform:none;font-size:12px;color:var(--text);letter-spacing:0;">Available for reservation</label>
+          </div>
+          <button class="btn" id="eq-add">Add Item</button>
+          <div class="msg" id="eq-msg"></div>
+        </div>
+        <div id="eq-list"></div>
+      </div>
+
+      <!-- Users -->
+      <div id="a-users" class="tab-content">
+        <p class="section-head">User Management</p>
+        <p style="font-size:11px;color:var(--muted);margin-bottom:16px;">
+          To add a new user, have them sign up via the login screen,
+          then set their role here.
+        </p>
+        <div id="user-list"></div>
+      </div>
+
+      <!-- Services -->
+      <div id="a-services" class="tab-content">
+        <p class="section-head">Add-on Services &amp; Rate Card</p>
+        <div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start;">
+          <div class="form-block">
+            <p style="font-size:11px;color:var(--muted);margin-bottom:12px;">Billing Classes</p>
+            <div class="field"><label>Label</label><input type="text" id="bc-label" placeholder="Studio A Trusted Day Rate" /></div>
+            <div class="field"><label>Default rate ($)</label><input type="number" id="bc-rate" min="0" step="0.01" /></div>
+            <button class="btn" id="bc-add">Add Billing Class</button>
+            <div class="msg" id="bc-msg"></div>
+            <div id="bc-list" style="margin-top:16px;"></div>
+          </div>
+          <div class="form-block">
+            <p style="font-size:11px;color:var(--muted);margin-bottom:12px;">Add-on Services</p>
+            <div class="field"><label>Service name</label><input type="text" id="svc-name" /></div>
+            <div class="field"><label>Default price ($)</label><input type="number" id="svc-price" min="0" step="0.01" /></div>
+            <button class="btn" id="svc-add">Add Service</button>
+            <div class="msg" id="svc-msg"></div>
+            <div id="svc-list" style="margin-top:16px;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /screen-admin -->
+
+  </main>
+</div>
+
+<!-- ── Detail / Edit Panel ── -->
+<div id="detail-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+    <h3 id="dp-title">Booking Detail</h3>
+    <button class="btn ghost" id="dp-close" style="padding:4px 10px;font-size:11px;">✕</button>
+  </div>
+  <div id="dp-body"></div>
+  <div class="panel-actions" id="dp-actions"></div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     FIREBASE + APP LOGIC
+════════════════════════════════════════════ -->
+<script type="module">
+import { initializeApp }               from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut,
+         sendPasswordResetEmail, onAuthStateChanged }
+                                        from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
+         collection, query, where, getDocs, orderBy, Timestamp }
+                                        from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
+
+// ── Config ──────────────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey:            "AIzaSyAQ6tylnyVPN7URvBoVRSwi0ZJbe8BuNrQ",
+  authDomain:        "the-nightfly-booking-calendar.firebaseapp.com",
+  projectId:         "the-nightfly-booking-calendar",
+  storageBucket:     "the-nightfly-booking-calendar.firebasestorage.app",
+  messagingSenderId: "174133528418",
+  appId:             "1:174133528418:web:81eec584ba5ccc026f4e3b"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db   = getFirestore(firebaseApp);
+
+// ── Eastern Time helpers ─────────────────────────────────────────────
+function easternDateString(){
+  return new Date().toLocaleDateString('en-CA', {timeZone:'America/New_York'});
+}
+
+// ── Custom 12hr time picker ──────────────────────────────────────────
+// Builds a picker into containerId. Returns functions to get/set HH:MM (24h).
+function buildTimePicker(containerId){
+  const container = $(containerId);
+
+  // Hour select: 12, 1, 2 … 11
+  const hourSel = document.createElement('select');
+  const hourOrder = [12,1,2,3,4,5,6,7,8,9,10,11];
+  hourOrder.forEach(h => {
+    const o = document.createElement('option');
+    o.value = h; o.textContent = h;
+    hourSel.appendChild(o);
+  });
+
+  // Minute select: :00, :15, :30, :45
+  const minSel = document.createElement('select');
+  [0,15,30,45].forEach(m => {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = String(m).padStart(2,'0');
+    minSel.appendChild(o);
+  });
+
+  // AM/PM select
+  const ampmSel = document.createElement('select');
+  ['AM','PM'].forEach(p => {
+    const o = document.createElement('option');
+    o.value = p; o.textContent = p;
+    ampmSel.appendChild(o);
+  });
+
+  // Freeform override input
+  const sep = document.createElement('span');
+  sep.className = 'tp-sep'; sep.textContent = 'or';
+  const custom = document.createElement('input');
+  custom.className = 'tp-custom';
+  custom.placeholder = 'e.g. 3:20pm';
+  custom.title = 'Type any time to override';
+
+  container.appendChild(hourSel);
+  container.appendChild(minSel);
+  container.appendChild(ampmSel);
+  container.appendChild(sep);
+  container.appendChild(custom);
+
+  // Ensure a minute value exists in minSel, adding it if not one of the 15-min steps
+  function ensureMinOption(m){
+    if(![...minSel.options].some(o=>parseInt(o.value)===m)){
+      const o = document.createElement('option');
+      o.value = m; o.textContent = String(m).padStart(2,'0');
+      // insert in numeric order
+      const after = [...minSel.options].find(o=>parseInt(o.value)>m);
+      if(after) minSel.insertBefore(o, after);
+      else minSel.appendChild(o);
+    }
+  }
+
+  // On blur: if parseable, mirror into dropdowns and clear freeform
+  custom.addEventListener('blur', () => {
+    const raw = custom.value.trim();
+    if(!raw) return;
+    const parsed = parseCustomTime(raw);
+    if(parsed){
+      const [h24, m] = parsed.split(':').map(Number);
+      const pm = h24 >= 12;
+      let h12 = h24 % 12; if(h12 === 0) h12 = 12;
+      ensureMinOption(m);
+      hourSel.value  = h12;
+      minSel.value   = m;
+      ampmSel.value  = pm ? 'PM' : 'AM';
+      custom.value   = '';
+    }
+    // if unparseable, leave freeform as-is — validation will surface the error on submit
+  });
+
+  // get value as HH:MM 24h string
+  function getValue(){
+    if(custom.value.trim()) return parseCustomTime(custom.value.trim());
+    let h = parseInt(hourSel.value);
+    const m = parseInt(minSel.value);
+    const pm = ampmSel.value === 'PM';
+    if(pm && h !== 12) h += 12;
+    if(!pm && h === 12) h = 0;
+    return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+  }
+
+  // set from HH:MM 24h string
+  function setValue(hhmm){
+    if(!hhmm) return;
+    const [h24, m] = hhmm.split(':').map(Number);
+    const pm = h24 >= 12;
+    let h12 = h24 % 12; if(h12 === 0) h12 = 12;
+    // snap minute to nearest 15 for programmatic sets (e.g. All Day)
+    const snapped = Math.round(m/15)*15 % 60;
+    hourSel.value = h12;
+    minSel.value  = snapped;
+    ampmSel.value = pm ? 'PM' : 'AM';
+    custom.value  = '';
+  }
+
+  // disable or re-enable all picker controls
+  function setDisabled(on){
+    [hourSel, minSel, ampmSel, custom].forEach(el => {
+      el.disabled = on;
+      el.style.opacity = on ? '0.35' : '1';
+      el.style.pointerEvents = on ? 'none' : '';
+    });
+  }
+
+  return { getValue, setValue, setDisabled };
+}
+
+// Parses freeform strings like "3pm", "3:20 PM", "1500", "15:20"
+function parseCustomTime(str){
+  str = str.trim().toLowerCase().replace(/\s/g,'');
+  // 24h format: 1500 or 15:20
+  if(/^\d{3,4}$/.test(str)){
+    const padded = str.padStart(4,'0');
+    return padded.slice(0,2)+':'+padded.slice(2);
+  }
+  if(/^\d{1,2}:\d{2}$/.test(str)){
+    const [h,m] = str.split(':').map(Number);
+    return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  }
+  // 12h: 3pm, 3:20pm, 12:45am
+  const match = str.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)$/);
+  if(match){
+    let h = parseInt(match[1]);
+    const m = parseInt(match[2]||'0');
+    const pm = match[3]==='pm';
+    if(pm && h!==12) h+=12;
+    if(!pm && h===12) h=0;
+    return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  }
+  return null; // unparseable — validation will catch it
+}
+
+// ── State ────────────────────────────────────────────────────────────
+let currentUser   = null;   // Firebase user object
+let currentRole   = 'guest';// 'guest' | 'trusted' | 'admin'
+let currentUserDoc= null;   // Firestore user profile
+
+let calMonth = new Date(); calMonth.setDate(1);
+let tCalMonth = new Date(); tCalMonth.setDate(1);
+let aCalMonth = new Date(); aCalMonth.setDate(1);
+
+// ── Helpers ──────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const show = id => { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); $(id).classList.add('active'); };
+const msg  = (id, text, type='err') => { const el=$(id); el.textContent=text; el.className='msg '+(type==='ok'?'ok':'err'); };
+const fmt  = d => d instanceof Date ? d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '';
+const fmtMoney = n => '$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function timeToMin(t){ const [h,m]=t.split(':').map(Number); return h*60+m; }
+function overlaps(s1,e1,s2,e2){ return timeToMin(s1)<timeToMin(e2) && timeToMin(s2)<timeToMin(e1); }
+
+async function getUserRole(uid){
+  const snap = await getDoc(doc(db,'users',uid));
+  if(snap.exists()) return snap.data();
+  return null;
+}
+
+// ── Auth ─────────────────────────────────────────────────────────────
+onAuthStateChanged(auth, async user => {
+  if(user){
+    currentUser = user;
+    const profile = await getUserRole(user.uid);
+    currentRole   = profile?.role || 'trusted';
+    currentUserDoc= profile;
+    $('user-bar').style.display='flex';
+    $('user-display').textContent = profile?.displayName || user.email;
+    if(currentRole==='admin') { show('screen-admin'); initAdmin(); }
+    else                      { show('screen-trusted'); initTrusted(); }
+  } else {
+    currentUser=null; currentRole='guest'; currentUserDoc=null;
+    $('user-bar').style.display='none';
+  }
+});
+
+$('login-btn').onclick = async () => {
+  const email=$('login-email').value.trim();
+  const pass =$('login-pass').value;
+  if(!email||!pass){ msg('login-err','Email and password required.'); return; }
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+    msg('login-err','');
+  } catch(e){
+    msg('login-err', e.code==='auth/invalid-credential'?'Invalid email or password.':e.message);
+  }
+};
+
+$('guest-btn').onclick = () => {
+  show('screen-guest');
+  $('user-bar').style.display='none';
+  renderGuestCal();
+};
+
+$('logout-btn').onclick = () => { signOut(auth); show('screen-login'); };
+
+$('reset-btn').onclick = () => { show('screen-reset'); };
+$('reset-back-btn').onclick = () => { show('screen-login'); };
+$('reset-send-btn').onclick = async () => {
+  const email = $('reset-email').value.trim();
+  if(!email){ msg('reset-msg','Enter your email address.'); return; }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    msg('reset-msg','Reset link sent — check your inbox.','ok');
+  } catch(e){ msg('reset-msg',e.message); }
+};
+
+// ── Tab switching ────────────────────────────────────────────────────
+function switchTab(tabId){
+  const tabBtn = document.querySelector(`[data-tab="${tabId}"]`);
+  if(!tabBtn) return;
+  const parent = tabBtn.closest('.screen');
+  parent.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  parent.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  tabBtn.classList.add('active');
+  $(tabId).classList.add('active');
+  if(tabId==='t-my-bookings') loadMyBookings();
+  if(tabId==='a-bookings')    loadAllBookings();
+  if(tabId==='a-equipment')   loadEquipmentAdmin();
+  if(tabId==='a-users')       loadUsers();
+  if(tabId==='a-revenue')     initRevMonth();
+  if(tabId==='a-services')    loadServicesAdmin();
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>switchTab(btn.dataset.tab));
+});
+
+// ── Detail panel ─────────────────────────────────────────────────────
+$('dp-close').onclick = () => $('detail-panel').classList.remove('open');
+function openPanel(titleText, bodyHTML, actionsHTML=''){
+  $('dp-title').textContent=titleText;
+  $('dp-body').innerHTML=bodyHTML;
+  $('dp-actions').innerHTML=actionsHTML;
+  $('detail-panel').classList.add('open');
+}
+
+// Event delegation for all panel action buttons (body + actions)
+$('detail-panel').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-action]');
+  if(!btn) return;
+  const action = btn.dataset.action;
+  const id     = btn.dataset.id;
+  const date   = btn.dataset.date;
+  const tab    = btn.dataset.tab;
+  const field  = btn.dataset.field;
+
+  if(action==='prefill-book'){
+    $('detail-panel').classList.remove('open');
+    switchTab(tab);
+    $(field).value = date;
+  }
+  if(action==='edit')   await window._editBooking(id);
+  if(action==='delete') await _deleteBooking(id);
+});
+
+// ════════════════════════════════════
+// CALENDAR RENDERING (shared)
+// ════════════════════════════════════
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+async function getBookingsForMonth(year, month){
+  const pad = n => String(n).padStart(2,'0');
+  // Buffer 6 days before and after the month
+  const startDate = new Date(year, month, 1 - 6);
+  const endDate   = new Date(year, month + 1, 0 + 6);
+  const sy = startDate.getFullYear(), sm = startDate.getMonth(), sd = startDate.getDate();
+  const ey = endDate.getFullYear(),   em = endDate.getMonth(),   ed = endDate.getDate();
+  const startStr = `${sy}-${pad(sm+1)}-${pad(sd)}`;
+  const endStr   = `${ey}-${pad(em+1)}-${pad(ed)}`;
+  const q = query(collection(db,'bookings'), where('date','>=',startStr), where('date','<=',endStr));
+  const snap = await getDocs(q);
+  return snap.docs.map(d=>({id:d.id,...d.data()}));
+}
+
+function buildCalGrid(containerId, year, month, bookings, onClick){
+  const container = $(containerId);
+  container.innerHTML='';
+  container.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);border:1px solid var(--border)';
+
+  DAYS.forEach(d=>{
+    const el=document.createElement('div');
+    el.className='cal-day-name';
+    el.textContent=d;
+    container.appendChild(el);
+  });
+
+  const first = new Date(year,month,1).getDay();
+  const daysInMonth = new Date(year,month+1,0).getDate();
+  const prevDays = new Date(year,month,0).getDate();
+  const today = new Date().toISOString().slice(0,10);
+
+  // group bookings by date
+  const byDate={};
+  bookings.forEach(b=>{ if(!byDate[b.date]) byDate[b.date]=[]; byDate[b.date].push(b); });
+
+  const total = Math.ceil((first+daysInMonth)/7)*7;
+  for(let i=0;i<total;i++){
+    let day, dateStr, inMonth=true;
+    if(i<first){ day=prevDays-first+i+1; const d=new Date(year,month-1,day); dateStr=d.toISOString().slice(0,10); inMonth=false; }
+    else if(i>=first+daysInMonth){ day=i-first-daysInMonth+1; const d=new Date(year,month+1,day); dateStr=d.toISOString().slice(0,10); inMonth=false; }
+    else{ day=i-first+1; dateStr=new Date(year,month,day).toISOString().slice(0,10); }
+
+    const cell=document.createElement('div');
+    const isPast = dateStr < today;
+    cell.className='cal-cell'+(inMonth?'':' other-month')+(dateStr===today?' today':'')+(isPast?' past-date':'');
+    const bs=byDate[dateStr]||[];
+
+    cell.innerHTML=`<div class="cal-date">${day}</div><div class="dot-row">
+      <div class="cal-bar-wrap">${bs.filter(b=>b.room==='A').map(b=>{
+        const left=Math.round(timeToMin(b.startTime)/1440*100);
+        const width=Math.round((timeToMin(b.endTime)-timeToMin(b.startTime))/1440*100);
+        return `<div class="cal-bar studio-a" style="left:${left}%;width:${Math.max(width,2)}%"></div>`;
+      }).join('')}</div>
+      <div class="cal-bar-wrap">${bs.filter(b=>b.room==='B').map(b=>{
+        const left=Math.round(timeToMin(b.startTime)/1440*100);
+        const width=Math.round((timeToMin(b.endTime)-timeToMin(b.startTime))/1440*100);
+        return `<div class="cal-bar studio-b" style="left:${left}%;width:${Math.max(width,2)}%"></div>`;
+      }).join('')}</div>
+    </div>`;
+    cell.addEventListener('click',()=>onClick(dateStr,bs));
+    container.appendChild(cell);
+  }
+}
+
+// ════════════════════════════════════
+// GUEST VIEW
+// ════════════════════════════════════
+async function renderGuestCal(){
+  const y=calMonth.getFullYear(), m=calMonth.getMonth();
+  $('guest-cal-title').textContent=MONTHS[m]+' '+y;
+  const bookings = await getBookingsForMonth(y,m);
+  buildCalGrid('guest-cal-grid', y, m, bookings, (dateStr, bs)=>{
+    if(bs.length===0) return;
+    const hasA=bs.some(b=>b.room==='A'), hasB=bs.some(b=>b.room==='B');
+    openPanel(dateStr,
+      `<p style="color:var(--muted);font-size:12px;">${hasA&&hasB?'Both studios booked':hasA?'Studio A booked':hasB?'Studio B booked':''}</p>
+       <p style="margin-top:8px;font-size:11px;color:var(--muted)">Sign in for booking details.</p>`
+    );
+  });
+}
+$('guest-prev').onclick = ()=>{ calMonth.setMonth(calMonth.getMonth()-1); renderGuestCal(); };
+$('guest-next').onclick = ()=>{ calMonth.setMonth(calMonth.getMonth()+1); renderGuestCal(); };
+
+// ════════════════════════════════════
+// TRUSTED VIEW
+// ════════════════════════════════════
+let nbStartPicker, nbEndPicker, getNbEquipment;
+async function initTrusted(){
+  renderTrustedCal();
+  nbStartPicker = buildTimePicker('nb-start-picker');
+  nbEndPicker   = buildTimePicker('nb-end-picker');
+  $('nb-date').min = easternDateString();
+  getNbEquipment = await initEquipmentPickers('nb-mic-pick','nb-mic-chips','nb-inst-pick','nb-inst-chips');
+  let nbAllDay = false;
+  $('nb-allday').onclick = () => {
+    nbAllDay = !nbAllDay;
+    nbStartPicker.setDisabled(nbAllDay);
+    nbEndPicker.setDisabled(nbAllDay);
+    $('nb-allday').textContent = nbAllDay ? 'All Day ✓' : 'All Day';
+    $('nb-allday').style.borderColor = nbAllDay ? 'var(--accent)' : '';
+    $('nb-allday').style.color       = nbAllDay ? 'var(--accent)' : '';
+  };
+  window._nbAllDay = () => nbAllDay;
+}
+
+async function renderTrustedCal(){
+  const y=tCalMonth.getFullYear(), m=tCalMonth.getMonth();
+  $('t-cal-title').textContent=MONTHS[m]+' '+y;
+  const bookings = await getBookingsForMonth(y,m);
+  buildCalGrid('t-cal-grid', y, m, bookings, (dateStr, bs)=>{
+    let html='';
+    bs.forEach(b=>{
+      html+=`<div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
+             <div class="detail-row"><span class="dr-label">Time</span><span class="dr-val">${b.startTime}–${b.endTime}</span></div>
+             <div class="detail-row"><span class="dr-label">Client</span><span class="dr-val">${b.client}</span></div>
+             <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>
+             <hr style="border-color:var(--border);margin:10px 0">`;
+    });
+    if(!html) html='<p class="empty">No bookings.</p>';
+    openPanel(dateStr, html,
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="t-new-booking" data-field="nb-date">Book this date</button>`
+    );
+  });
+}
+$('t-prev').onclick = ()=>{ tCalMonth.setMonth(tCalMonth.getMonth()-1); renderTrustedCal(); };
+$('t-next').onclick = ()=>{ tCalMonth.setMonth(tCalMonth.getMonth()+1); renderTrustedCal(); };
+
+async function loadMyBookings(){
+  if(!currentUser) return;
+  const q=query(collection(db,'bookings'),where('bookedBy','==',currentUser.uid),orderBy('date','desc'));
+  const snap=await getDocs(q);
+  const list=$('t-booking-list');
+  if(snap.empty){ list.innerHTML='<p class="empty">No bookings yet.</p>'; return; }
+  list.innerHTML='';
+  snap.docs.forEach(d=>{
+    const b={id:d.id,...d.data()};
+    const card=document.createElement('div');
+    card.className='booking-card';
+    card.innerHTML=`<div class="bc-top"><span class="bc-title">${b.client}</span><span class="bc-date">${b.date}</span></div>
+      <div class="bc-meta"><span class="bc-room chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span> &nbsp; ${b.startTime}–${b.endTime}</div>`;
+    card.onclick=()=>openBookingDetail(b,false);
+    list.appendChild(card);
+  });
+}
+
+// New booking (trusted)
+$('nb-submit').onclick = async () => {
+  const client=$('nb-client').value.trim();
+  const room=$('nb-room').value;
+  const date=$('nb-date').value;
+  const isAllDay = window._nbAllDay();
+  const start = isAllDay ? '00:00' : nbStartPicker.getValue();
+  const end   = isAllDay ? '23:59' : nbEndPicker.getValue();
+  if(!client||!date){ msg('nb-msg','Client and date are required.'); return; }
+  if(!isAllDay && (!start||!end)){ msg('nb-msg','Could not parse one of the times. Try "3:00 PM" or "15:00".'); return; }
+  if(!isAllDay && timeToMin(start)>=timeToMin(end)){ msg('nb-msg','End time must be after start time.'); return; }
+
+  const conflict = await checkConflict(room,date,start,end,null);
+  if(conflict){ msg('nb-msg','Conflict: Studio '+room+' is already booked during that time.'); return; }
+
+  const eqReservations = getNbEquipment();
+  const eqConflict = await checkEquipmentConflict(eqReservations,date,start,end,null);
+  if(eqConflict){ msg('nb-msg','Conflict: '+eqConflict); return; }
+
+  const profile = await getUserRole(currentUser.uid);
+  await addDoc(collection(db,'bookings'),{
+    client, room, date, startTime:start, endTime:end,
+    notes: $('nb-notes').value.trim(),
+    bookedBy: currentUser.uid,
+    bookedByName: profile?.displayName || currentUser.email,
+    equipmentReservations: eqReservations,
+    createdAt: Timestamp.now()
+  });
+  msg('nb-msg','Booking created.','ok');
+  // Reset all fields
+  ['nb-client','nb-date','nb-notes'].forEach(id=>$(id).value='');
+  $('nb-room').selectedIndex=0;
+  $('nb-mic-chips').innerHTML=''; $('nb-inst-chips').innerHTML='';
+  $('nb-mic-pick').selectedIndex=0; $('nb-inst-pick').selectedIndex=0;
+  getNbEquipment = await initEquipmentPickers('nb-mic-pick','nb-mic-chips','nb-inst-pick','nb-inst-chips');
+  nbStartPicker.setValue('09:00'); nbEndPicker.setValue('17:00');
+  if(window._nbAllDay()){ $('nb-allday').click(); }
+  await renderTrustedCal();
+  switchTab('t-calendar');
+};
+
+// ════════════════════════════════════
+// ADMIN VIEW
+// ════════════════════════════════════
+let anbStartPicker, anbEndPicker, getAnbEquipment;
+async function initAdmin(){
+  renderAdminCal();
+  loadBillingClassesSelect('anb-billing');
+  loadServicesCheckboxes('anb-services-list','anb-svc-');
+  loadStaffSelect('anb-staff');
+  anbStartPicker = buildTimePicker('anb-start-picker');
+  anbEndPicker   = buildTimePicker('anb-end-picker');
+  $('anb-date').min = easternDateString();
+  getAnbEquipment = await initEquipmentPickers('anb-mic-pick','anb-mic-chips','anb-inst-pick','anb-inst-chips');
+  let anbAllDay = false;
+  $('anb-allday').onclick = () => {
+    anbAllDay = !anbAllDay;
+    anbStartPicker.setDisabled(anbAllDay);
+    anbEndPicker.setDisabled(anbAllDay);
+    $('anb-allday').textContent = anbAllDay ? 'All Day ✓' : 'All Day';
+    $('anb-allday').style.borderColor = anbAllDay ? 'var(--accent)' : '';
+    $('anb-allday').style.color       = anbAllDay ? 'var(--accent)' : '';
+  };
+  window._anbAllDay = () => anbAllDay;
+}
+
+async function renderAdminCal(){
+  const y=aCalMonth.getFullYear(), m=aCalMonth.getMonth();
+  $('a-cal-title').textContent=MONTHS[m]+' '+y;
+  const bookings=await getBookingsForMonth(y,m);
+  buildCalGrid('a-cal-grid',y,m,bookings,(dateStr,bs)=>{
+    let html='';
+    bs.forEach(b=>{
+      html+=`
+        <div style="margin-bottom:12px;border:1px solid var(--border);padding:10px;">
+          <div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
+          <div class="detail-row"><span class="dr-label">Client</span><span class="dr-val">${b.client}</span></div>
+          <div class="detail-row"><span class="dr-label">Time</span><span class="dr-val">${b.startTime}–${b.endTime}</span></div>
+          <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>
+          <div class="detail-row"><span class="dr-label">Billing</span><span class="dr-val">${b.billingClass||'—'}</span></div>
+          <div class="detail-row"><span class="dr-label">Rate</span><span class="dr-val">${b.rate?fmtMoney(b.rate):'—'}</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn ghost" style="font-size:10px;padding:3px 10px;" data-action="edit" data-id="${b.id}">Edit</button>
+            <button class="btn danger" style="font-size:10px;padding:3px 10px;" data-action="delete" data-id="${b.id}">Delete</button>
+          </div>
+        </div>`;
+    });
+    if(!html) html='<p class="empty">No bookings.</p>';
+    openPanel(dateStr, html,
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="a-new-booking" data-field="anb-date">Book this date</button>`
+    );
+  });
+}
+$('a-prev').onclick=()=>{ aCalMonth.setMonth(aCalMonth.getMonth()-1); renderAdminCal(); };
+$('a-next').onclick=()=>{ aCalMonth.setMonth(aCalMonth.getMonth()+1); renderAdminCal(); };
+
+async function loadAllBookings(){
+  const q=query(collection(db,'bookings'),orderBy('date','desc'));
+  const snap=await getDocs(q);
+  const list=$('a-booking-list');
+  if(snap.empty){ list.innerHTML='<p class="empty">No bookings yet.</p>'; return; }
+  list.innerHTML='';
+  snap.docs.forEach(d=>{
+    const b={id:d.id,...d.data()};
+    const card=document.createElement('div');
+    card.className='booking-card';
+    card.innerHTML=`<div class="bc-top"><span class="bc-title">${b.client}</span><span class="bc-date">${b.date}</span></div>
+      <div class="bc-meta">
+        <span class="bc-room chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span> &nbsp;
+        ${b.startTime}–${b.endTime} &nbsp; | &nbsp; ${b.bookedByName||'—'} &nbsp; | &nbsp; ${b.billingClass||'no billing class'} &nbsp; | &nbsp; ${b.rate?fmtMoney(b.rate):'no rate'}
+      </div>`;
+    card.onclick=()=>openBookingDetail(b,true);
+    list.appendChild(card);
+  });
+}
+
+// Admin new booking
+$('anb-submit').onclick = async () => {
+  const client=$('anb-client').value.trim();
+  const room=$('anb-room').value;
+  const date=$('anb-date').value;
+  const isAllDay = window._anbAllDay();
+  const start = isAllDay ? '00:00' : anbStartPicker.getValue();
+  const end   = isAllDay ? '23:59' : anbEndPicker.getValue();
+  const billing=$('anb-billing').value;
+  const rateRaw=$('anb-rate').value;
+  if(!client||!date){ msg('anb-msg','Client and date are required.'); return; }
+  if(!isAllDay && (!start||!end)){ msg('anb-msg','Could not parse one of the times. Try "3:00 PM" or "15:00".'); return; }
+  if(!isAllDay && timeToMin(start)>=timeToMin(end)){ msg('anb-msg','End time must be after start time.'); return; }
+
+  const conflict=await checkConflict(room,date,start,end,null);
+  if(conflict){ msg('anb-msg','Conflict: Studio '+room+' already booked during that time.'); return; }
+
+  const eqReservations=getAnbEquipment();
+  const eqConflict=await checkEquipmentConflict(eqReservations,date,start,end,null);
+  if(eqConflict){ msg('anb-msg','Conflict: '+eqConflict); return; }
+
+  // resolve rate from billing class if not overridden
+  let rate = rateRaw ? parseFloat(rateRaw) : null;
+  if(!rate && billing){
+    const bcSnap=await getDocs(query(collection(db,'billingClasses'),where('label','==',billing)));
+    if(!bcSnap.empty) rate=bcSnap.docs[0].data().rate;
+  }
+
+  const staffIds=Array.from($('anb-staff').selectedOptions).map(o=>o.value);
+  const svcIds=getCheckedEquipment('anb-svc-');
+
+  await addDoc(collection(db,'bookings'),{
+    client, room, date, startTime:start, endTime:end,
+    billingClass: billing||null,
+    rate: rate||null,
+    notes:$('anb-notes').value.trim(),
+    bookedBy: currentUser.uid,
+    bookedByName: currentUserDoc?.displayName||currentUser.email,
+    staffIds, serviceIds:svcIds, equipmentReservations:eqReservations,
+    createdAt: Timestamp.now()
+  });
+  msg('anb-msg','Booking created.','ok');
+  ['anb-client','anb-date','anb-notes','anb-rate'].forEach(id=>$(id).value='');
+  $('anb-room').selectedIndex=0;
+  $('anb-billing').selectedIndex=0;
+  $('anb-mic-chips').innerHTML=''; $('anb-inst-chips').innerHTML='';
+  $('anb-mic-pick').selectedIndex=0; $('anb-inst-pick').selectedIndex=0;
+  getAnbEquipment = await initEquipmentPickers('anb-mic-pick','anb-mic-chips','anb-inst-pick','anb-inst-chips');
+  anbStartPicker.setValue('09:00'); anbEndPicker.setValue('17:00');
+  if(window._anbAllDay()){ $('anb-allday').click(); }
+  document.querySelectorAll('[id^="anb-svc-"]').forEach(cb=>cb.checked=false);
+  Array.from($('anb-staff').options).forEach(o=>o.selected=false);
+  await renderAdminCal();
+  switchTab('a-calendar');
+};
+
+// ── Booking detail panel ─────────────────────────────────────────────
+function openBookingDetail(b, isAdmin){
+  let html=`
+    <div class="detail-row"><span class="dr-label">Client</span><span class="dr-val">${b.client}</span></div>
+    <div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
+    <div class="detail-row"><span class="dr-label">Date</span><span class="dr-val">${b.date}</span></div>
+    <div class="detail-row"><span class="dr-label">Time</span><span class="dr-val">${b.startTime}–${b.endTime}</span></div>
+    <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>`;
+  if(isAdmin){
+    html+=`
+    <div class="detail-row"><span class="dr-label">Billing class</span><span class="dr-val">${b.billingClass||'—'}</span></div>
+    <div class="detail-row"><span class="dr-label">Rate</span><span class="dr-val">${b.rate?fmtMoney(b.rate):'—'}</span></div>
+    <div class="detail-row"><span class="dr-label">Notes</span><span class="dr-val">${b.notes||'—'}</span></div>`;
+  }
+  const actions = isAdmin
+    ? `<button class="btn" data-action="edit" data-id="${b.id}">Edit</button>
+       <button class="btn danger" data-action="delete" data-id="${b.id}">Delete</button>`
+    : (currentUser&&b.bookedBy===currentUser.uid
+        ? `<button class="btn" data-action="edit" data-id="${b.id}">Edit</button>
+           <button class="btn danger" data-action="delete" data-id="${b.id}">Cancel booking</button>`
+        : '');
+  openPanel(b.client, html, actions);
+}
+
+// These are called via event delegation on the detail panel
+async function _deleteBooking(id){
+  if(!confirm('Delete this booking?')) return;
+  await deleteDoc(doc(db,'bookings',id));
+  $('detail-panel').classList.remove('open');
+  if(currentRole==='admin'){ renderAdminCal(); loadAllBookings(); }
+  else { renderTrustedCal(); loadMyBookings(); }
+}
+// Keep window ref for any legacy callers
+window._deleteBooking = _deleteBooking;
+
+window._editBooking = async (bookingId) => {
+  const snap = await getDoc(doc(db,'bookings',bookingId));
+  if(!snap.exists()){ alert('Booking not found.'); return; }
+  const b = {id:snap.id,...snap.data()};
+  const isAdmin = currentRole==='admin';
+
+  // Build billing class options for admin
+  let bcOptions='<option value="">— select —</option>';
+  if(isAdmin){
+    const bcSnap=await getDocs(collection(db,'billingClasses'));
+    bcSnap.docs.forEach(d=>{ bcOptions+=`<option value="${d.data().label}" ${b.billingClass===d.data().label?'selected':''}>${d.data().label} (${fmtMoney(d.data().rate)})</option>`; });
+  }
+
+  // Build staff options for admin
+  let staffOptions='';
+  if(isAdmin){
+    const uSnap=await getDocs(query(collection(db,'users'),where('role','in',['trusted','admin'])));
+    uSnap.docs.forEach(d=>{ staffOptions+=`<option value="${d.id}" ${(b.staffIds||[]).includes(d.id)?'selected':''}>${d.data().displayName||d.data().email||d.id}</option>`; });
+  }
+
+  const formHtml=`
+    <div class="field"><label>Client / Project</label><input type="text" id="edit-client" value="${b.client||''}"></div>
+    <div class="field"><label>Studio</label><select id="edit-room">
+      <option value="A" ${b.room==='A'?'selected':''}>Studio A</option>
+      <option value="B" ${b.room==='B'?'selected':''}>Studio B</option>
+    </select></div>
+    <div class="field"><label>Date</label><input type="date" id="edit-date" value="${b.date||''}" min="${easternDateString()}"></div>
+    <div class="field"><label>Start time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-start-picker"></div></div>
+    <div class="field"><label>End time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-end-picker"></div></div>
+    <div class="field"><label>Notes</label><textarea id="edit-notes">${b.notes||''}</textarea></div>
+    <div class="field"><label>Microphones</label>
+      <select id="edit-mic-pick"><option value="">— add a microphone —</option></select>
+      <div id="edit-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+    <div class="field"><label>Instruments &amp; Amps</label>
+      <select id="edit-inst-pick"><option value="">— add an instrument or amp —</option></select>
+      <div id="edit-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+    ${isAdmin?`
+    <div class="field"><label>Billing class</label><select id="edit-billing">${bcOptions}</select></div>
+    <div class="field"><label>Rate (override)</label><input type="number" id="edit-rate" value="${b.rate||''}" min="0" step="0.01"></div>
+    <div class="field"><label>Assign staff</label><select id="edit-staff" multiple style="height:80px">${staffOptions}</select></div>`:''}
+    <div class="msg" id="edit-msg"></div>`;
+
+  openPanel('Edit Booking', formHtml,
+    `<button class="btn" id="edit-save-btn">Save changes</button>
+     <button class="btn ghost" id="edit-cancel-btn">Cancel</button>`);
+
+  // Wire time pickers
+  const editStart = buildTimePicker('edit-start-picker');
+  const editEnd   = buildTimePicker('edit-end-picker');
+  editStart.setValue(b.startTime||'');
+  editEnd.setValue(b.endTime||'');
+
+  // Wire equipment pickers pre-filled with existing reservations
+  const getEditEquipment = await initEquipmentPickers(
+    'edit-mic-pick','edit-mic-chips','edit-inst-pick','edit-inst-chips',
+    b.equipmentReservations||[]
+  );
+
+  $('edit-cancel-btn').onclick = () => openBookingDetail(b, isAdmin);
+
+  $('edit-save-btn').onclick = async () => {
+    const client   = $('edit-client').value.trim();
+    const room     = $('edit-room').value;
+    const date     = $('edit-date').value;
+    const start    = editStart.getValue();
+    const end      = editEnd.getValue();
+    const notes    = $('edit-notes').value.trim();
+
+    if(!client||!date||!start||!end){ msg('edit-msg','Client, date and times are required.'); return; }
+    if(!start||!end){ msg('edit-msg','Could not parse a time. Try "3:00 PM" or "15:00".'); return; }
+    if(timeToMin(start)>=timeToMin(end)){ msg('edit-msg','End time must be after start time.'); return; }
+
+    // Confirmation if date or time changed
+    const timeChanged = date!==b.date || start!==b.startTime || end!==b.endTime || room!==b.room;
+    if(timeChanged){
+      const oldStr = `${b.date} ${b.startTime}–${b.endTime} Studio ${b.room}`;
+      const newStr = `${date} ${start}–${end} Studio ${room}`;
+      if(!confirm(`Change booking from:\n  ${oldStr}\nto:\n  ${newStr}\n\nConfirm?`)) return;
+    }
+
+    // Conflict check (exclude self)
+    const conflict = await checkConflict(room,date,start,end,bookingId);
+    if(conflict){ msg('edit-msg','Conflict: Studio '+room+' is already booked during that time.'); return; }
+
+    const eqReservations = getEditEquipment();
+    const eqConflict = await checkEquipmentConflict(eqReservations,date,start,end,bookingId);
+    if(eqConflict){ msg('edit-msg','Conflict: '+eqConflict); return; }
+
+    const updates = { client, room, date, startTime:start, endTime:end, notes, equipmentReservations:eqReservations };
+
+    if(isAdmin){
+      const billing = $('edit-billing').value;
+      const rateRaw = $('edit-rate').value;
+      let rate = rateRaw ? parseFloat(rateRaw) : null;
+      if(!rate && billing){
+        const bcSnap=await getDocs(query(collection(db,'billingClasses'),where('label','==',billing)));
+        if(!bcSnap.empty) rate=bcSnap.docs[0].data().rate;
+      }
+      updates.billingClass = billing||null;
+      updates.rate = rate||null;
+      updates.staffIds = Array.from($('edit-staff').selectedOptions).map(o=>o.value);
+    }
+
+    await updateDoc(doc(db,'bookings',bookingId), updates);
+    $('detail-panel').classList.remove('open');
+    if(currentRole==='admin'){ renderAdminCal(); loadAllBookings(); }
+    else { renderTrustedCal(); loadMyBookings(); }
+  };
+};
+
+// ════════════════════════════════════
+// CONFLICT DETECTION
+// ════════════════════════════════════
+async function checkConflict(room, date, start, end, excludeId){
+  const q=query(collection(db,'bookings'),where('date','==',date),where('room','==',room));
+  const snap=await getDocs(q);
+  for(const d of snap.docs){
+    if(d.id===excludeId) continue;
+    const b=d.data();
+    if(overlaps(start,end,b.startTime,b.endTime)) return true;
+  }
+  return false;
+}
+
+async function checkEquipmentConflict(eqReservations, date, start, end, excludeId){
+  // eqReservations: [{id, qty}, ...]
+  if(!eqReservations.length) return null;
+
+  // fetch all bookings on this date that overlap
+  const q=query(collection(db,'bookings'),where('date','==',date));
+  const snap=await getDocs(q);
+
+  // tally reserved quantities per item across overlapping bookings
+  const reserved={};
+  for(const d of snap.docs){
+    if(d.id===excludeId) continue;
+    const b=d.data();
+    if(!overlaps(start,end,b.startTime,b.endTime)) continue;
+    for(const r of (b.equipmentReservations||[])){
+      reserved[r.id]=(reserved[r.id]||0)+r.qty;
+    }
+  }
+
+  // check each requested item against available quantity
+  for(const r of eqReservations){
+    const eqDoc=await getDoc(doc(db,'equipment',r.id));
+    if(!eqDoc.exists()) continue;
+    const e=eqDoc.data();
+    if(!e.available) return `${e.name} is currently unavailable`;
+    const totalQty=e.qty||1;
+    const alreadyReserved=reserved[r.id]||0;
+    if(alreadyReserved+r.qty>totalQty){
+      const remaining=totalQty-alreadyReserved;
+      return `${e.name}: only ${remaining} of ${totalQty} available during that time`;
+    }
+  }
+  return null;
+}
+
+// ════════════════════════════════════
+// EQUIPMENT
+// ════════════════════════════════════
+// ── Equipment dropdown + chip picker ────────────────────────────────
+// Cache of all equipment docs: { id, name, category, qty, available }
+let _eqCache = null;
+async function getEquipmentCache(){
+  if(_eqCache) return _eqCache;
+  const snap=await getDocs(query(collection(db,'equipment'),orderBy('category')));
+  _eqCache=snap.docs.map(d=>({id:d.id,...d.data()})).filter(e=>e.available!==false);
+  return _eqCache;
+}
+
+const MIC_CATS  = ['Microphone — Dynamic','Microphone — Ribbon','Microphone — Condenser/Tube','Microphone — DI/Misc.'];
+const INST_CATS = ['Guitar','Bass','Keys/Synth','Guitar Amp','Bass Amp','Other'];
+
+async function initEquipmentPickers(micSelId, micChipsId, instSelId, instChipsId, reservations=[]){
+  const items = await getEquipmentCache();
+
+  function populateSel(selId, cats){
+    const sel=$(selId); sel.innerHTML='<option value="">— select —</option>';
+    let lastCat='';
+    items.filter(e=>cats.includes(e.category)).forEach(e=>{
+      if(e.category!==lastCat){
+        const og=document.createElement('optgroup');
+        og.label=e.category; sel.appendChild(og); lastCat=e.category;
+      }
+      const o=document.createElement('option');
+      o.value=e.id; o.textContent=e.name+(e.qty>1?` (×${e.qty})`:'');
+      sel.appendChild(o);
+    });
+  }
+  populateSel(micSelId,  MIC_CATS);
+  populateSel(instSelId, INST_CATS);
+
+  // chip state: Map<id, qty>
+  const state = new Map();
+
+  // pre-populate from existing reservations
+  for(const r of reservations){
+    const item=items.find(e=>e.id===r.id);
+    if(item) state.set(r.id,{name:item.name,qty:r.qty,max:item.qty||1});
+  }
+
+  function renderChips(chipsId, cats){
+    const container=$(chipsId); container.innerHTML='';
+    state.forEach(({name,qty,max},id)=>{
+      const item=items.find(e=>e.id===id);
+      if(!item||!cats.includes(item.category)) return;
+      const chip=document.createElement('div'); chip.className='eq-chip';
+      chip.innerHTML=`<span>${name}</span>${max>1?`<input class="eq-qty" type="number" value="${qty}" min="1" max="${max}" data-id="${id}">`:''}<button class="eq-remove" data-id="${id}" title="Remove">✕</button>`;
+      chip.querySelector('.eq-remove').onclick=e=>{ state.delete(e.currentTarget.dataset.id); renderChips(micChipsId,MIC_CATS); renderChips(instChipsId,INST_CATS); };
+      if(max>1) chip.querySelector('.eq-qty').oninput=e=>{ const s=state.get(e.target.dataset.id); if(s) s.qty=parseInt(e.target.value)||1; };
+      container.appendChild(chip);
+    });
+  }
+
+  function onSelect(selId, cats, chipsId){
+    const sel=$(selId);
+    sel.addEventListener('change',()=>{
+      const id=sel.value; if(!id){ return; }
+      const item=items.find(e=>e.id===id);
+      if(!item) return;
+      if(!state.has(id)) state.set(id,{name:item.name,qty:1,max:item.qty||1});
+      sel.value='';
+      renderChips(micChipsId,MIC_CATS); renderChips(instChipsId,INST_CATS);
+    });
+  }
+  onSelect(micSelId,  MIC_CATS,  micChipsId);
+  onSelect(instSelId, INST_CATS, instChipsId);
+
+  // render pre-populated chips
+  renderChips(micChipsId, MIC_CATS);
+  renderChips(instChipsId, INST_CATS);
+
+  // getter
+  return ()=>[...state.entries()].map(([id,{qty}])=>({id,qty}));
+}
+
+// Legacy stub — no longer used for checkboxes but kept for services
+function getCheckedEquipment(prefix){
+  return Array.from(document.querySelectorAll(`[id^="${prefix}"]:not([id*="qty"])`))
+    .filter(cb=>cb.type==='checkbox'&&cb.checked)
+    .map(cb=>{
+      const qtyEl=document.getElementById(prefix+'qty-'+cb.value);
+      return {id:cb.value, qty:qtyEl?parseInt(qtyEl.value)||1:1};
+    });
+}
+
+async function loadEquipmentAdmin(){
+  const snap=await getDocs(query(collection(db,'equipment'),orderBy('category')));
+  const list=$('eq-list');
+  list.innerHTML='';
+  let lastCat='';
+  snap.docs.forEach(d=>{
+    const e=d.data();
+    if(e.category!==lastCat){
+      const hd=document.createElement('div');
+      hd.style.cssText='font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;';
+      hd.textContent=e.category;
+      list.appendChild(hd);
+      lastCat=e.category;
+    }
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap;';
+    row.innerHTML=`
+      <span style="flex:1;color:${e.available===false?'var(--muted)':'var(--bright)'};${e.available===false?'text-decoration:line-through;':''}">${e.name}</span>
+      <span style="color:var(--muted);font-size:11px;">×${e.qty||1}</span>
+      ${e.statusNote?`<span style="color:var(--danger);font-size:10px;letter-spacing:.04em;">${e.statusNote}</span>`:''}
+      <button class="btn ghost" style="padding:2px 8px;font-size:10px;" onclick="window._toggleEqAvail('${d.id}',${!e.available})">${e.available===false?'Mark available':'Mark unavailable'}</button>
+      <button class="btn ghost" style="padding:2px 8px;font-size:10px;" onclick="window._editEqNote('${d.id}','${(e.statusNote||'').replace(/'/g,"\\'")}')">Note</button>
+      <button class="btn danger" style="padding:2px 8px;font-size:10px;" onclick="window._deleteEq('${d.id}')">Remove</button>`;
+    list.appendChild(row);
+  });
+}
+
+$('eq-add').onclick = async () => {
+  const name=$('eq-name').value.trim();
+  const cat=$('eq-cat').value;
+  const qty=parseInt($('eq-qty').value)||1;
+  const statusNote=$('eq-notes').value.trim();
+  const available=$('eq-available').checked;
+  if(!name){ msg('eq-msg','Name required.'); return; }
+  await addDoc(collection(db,'equipment'),{name, category:cat, qty, statusNote, available});
+  msg('eq-msg','Added.','ok');
+  $('eq-name').value=''; $('eq-notes').value=''; $('eq-qty').value='1'; $('eq-available').checked=true;
+  loadEquipmentAdmin();
+};
+window._deleteEq = async id => {
+  if(!confirm('Remove this item?')) return;
+  await deleteDoc(doc(db,'equipment',id));
+  loadEquipmentAdmin();
+};
+window._toggleEqAvail = async (id, newVal) => {
+  await updateDoc(doc(db,'equipment',id),{available:newVal});
+  loadEquipmentAdmin();
+};
+window._editEqNote = async (id, current) => {
+  const note=prompt('Status note (leave blank to clear):',current);
+  if(note===null) return;
+  await updateDoc(doc(db,'equipment',id),{statusNote:note.trim()});
+  loadEquipmentAdmin();
+};
+
+// ════════════════════════════════════
+// BILLING CLASSES
+// ════════════════════════════════════
+async function loadBillingClassesSelect(selectId){
+  const sel=$(selectId); if(!sel) return;
+  const snap=await getDocs(collection(db,'billingClasses'));
+  snap.docs.forEach(d=>{
+    const o=document.createElement('option');
+    o.value=d.data().label; o.textContent=`${d.data().label} (${fmtMoney(d.data().rate)})`;
+    sel.appendChild(o);
+  });
+}
+
+async function loadServicesAdmin(){
+  // billing classes
+  const bcSnap=await getDocs(collection(db,'billingClasses'));
+  const bcList=$('bc-list'); bcList.innerHTML='';
+  bcSnap.docs.forEach(d=>{
+    const row=document.createElement('div');
+    row.className='detail-row';
+    row.innerHTML=`<span class="dr-label">${d.data().label}</span>
+      <span class="dr-val" style="display:flex;gap:8px;align-items:center;">
+        ${fmtMoney(d.data().rate)}
+        <button class="btn danger" style="padding:2px 8px;font-size:10px;" onclick="window._deleteBC('${d.id}')">Remove</button>
+      </span>`;
+    bcList.appendChild(row);
+  });
+  // services
+  const svcSnap=await getDocs(collection(db,'services'));
+  const svcList=$('svc-list'); svcList.innerHTML='';
+  svcSnap.docs.forEach(d=>{
+    const row=document.createElement('div');
+    row.className='detail-row';
+    row.innerHTML=`<span class="dr-label">${d.data().name}</span>
+      <span class="dr-val" style="display:flex;gap:8px;align-items:center;">
+        ${fmtMoney(d.data().price)}
+        <button class="btn danger" style="padding:2px 8px;font-size:10px;" onclick="window._deleteSvc('${d.id}')">Remove</button>
+      </span>`;
+    svcList.appendChild(row);
+  });
+}
+
+$('bc-add').onclick = async () => {
+  const label=$('bc-label').value.trim();
+  const rate=parseFloat($('bc-rate').value);
+  if(!label||isNaN(rate)){ msg('bc-msg','Label and rate required.'); return; }
+  await addDoc(collection(db,'billingClasses'),{label,rate});
+  msg('bc-msg','Added.','ok');
+  $('bc-label').value=''; $('bc-rate').value='';
+  loadServicesAdmin();
+};
+window._deleteBC = async id => { await deleteDoc(doc(db,'billingClasses',id)); loadServicesAdmin(); };
+
+$('svc-add').onclick = async () => {
+  const name=$('svc-name').value.trim();
+  const price=parseFloat($('svc-price').value);
+  if(!name||isNaN(price)){ msg('svc-msg','Name and price required.'); return; }
+  await addDoc(collection(db,'services'),{name,price});
+  msg('svc-msg','Added.','ok');
+  $('svc-name').value=''; $('svc-price').value='';
+  loadServicesAdmin();
+};
+window._deleteSvc = async id => { await deleteDoc(doc(db,'services',id)); loadServicesAdmin(); };
+
+async function loadServicesCheckboxes(containerId, prefix){
+  const container=$(containerId);
+  const snap=await getDocs(collection(db,'services'));
+  if(snap.empty){ container.textContent='No services on file.'; return; }
+  container.innerHTML='';
+  snap.docs.forEach(d=>{
+    const s=d.data();
+    const label=document.createElement('label');
+    label.style.cssText='display:block;font-size:11px;color:var(--text);margin-bottom:4px;cursor:pointer;';
+    label.innerHTML=`<input type="checkbox" id="${prefix}${d.id}" value="${d.id}" style="margin-right:6px;"> ${s.name} <span style="color:var(--muted)">(${fmtMoney(s.price)})</span>`;
+    container.appendChild(label);
+  });
+}
+
+// ════════════════════════════════════
+// STAFF
+// ════════════════════════════════════
+async function loadStaffSelect(selectId){
+  const sel=$(selectId); if(!sel) return;
+  const snap=await getDocs(query(collection(db,'users'),where('role','in',['trusted','admin'])));
+  snap.docs.forEach(d=>{
+    const u=d.data();
+    const o=document.createElement('option');
+    o.value=d.id; o.textContent=u.displayName||u.email||d.id;
+    sel.appendChild(o);
+  });
+}
+
+// ════════════════════════════════════
+// USER MANAGEMENT
+// ════════════════════════════════════
+async function loadUsers(){
+  const snap=await getDocs(collection(db,'users'));
+  const list=$('user-list'); list.innerHTML='';
+  snap.docs.forEach(d=>{
+    const u=d.data();
+    const row=document.createElement('div');
+    row.className='detail-row';
+    row.innerHTML=`<span class="dr-label">${u.displayName||u.email||d.id}</span>
+      <span class="dr-val" style="display:flex;gap:8px;align-items:center;">
+        <select onchange="window._setRole('${d.id}',this.value)" style="background:var(--surface);border:1px solid var(--border);color:var(--bright);font:inherit;padding:2px 6px;font-size:11px;">
+          <option value="guest"   ${u.role==='guest'  ?'selected':''}>Guest</option>
+          <option value="trusted" ${u.role==='trusted'?'selected':''}>Trusted</option>
+          <option value="admin"   ${u.role==='admin'  ?'selected':''}>Admin</option>
+        </select>
+      </span>`;
+    list.appendChild(row);
+  });
+}
+window._setRole = async (uid, role) => {
+  await updateDoc(doc(db,'users',uid),{role});
+};
+
+// ════════════════════════════════════
+// REVENUE
+// ════════════════════════════════════
+function initRevMonth(){
+  const now=new Date();
+  $('rev-month').value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+}
+
+$('rev-load').onclick = async () => {
+  const val=$('rev-month').value;
+  if(!val) return;
+  const [y,m]=val.split('-').map(Number);
+  const startStr=`${y}-${String(m).padStart(2,'0')}-01`;
+  const endDay=new Date(y,m,0).getDate();
+  const endStr=`${y}-${String(m).padStart(2,'0')}-${String(endDay).padStart(2,'0')}`;
+
+  const q=query(collection(db,'bookings'),where('date','>=',startStr),where('date','<=',endStr),orderBy('date'));
+  const snap=await getDocs(q);
+
+  let totalRev=0, totalStaff=0;
+  const tbody=$('rev-tbody'); tbody.innerHTML='';
+
+  for(const d of snap.docs){
+    const b=d.data();
+    const rev=b.rate||0;
+    // staff cost: sum pay rates of assigned staff (stored per-booking or from user profile)
+    const staffCost=b.staffCost||0;
+    const net=rev-staffCost;
+    totalRev+=rev; totalStaff+=staffCost;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${b.date}</td><td>${b.client}</td>
+      <td><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></td>
+      <td>${b.billingClass||'—'}</td>
+      <td class="num ${rev>0?'positive':''}">${rev?fmtMoney(rev):'—'}</td>
+      <td class="num ${staffCost>0?'negative':''}">${staffCost?fmtMoney(staffCost):'—'}</td>
+      <td class="num ${net>=0?'positive':'negative'}">${fmtMoney(net)}</td>`;
+    tbody.appendChild(tr);
+  }
+
+  const totalNet=totalRev-totalStaff;
+  $('rev-summary').innerHTML=`
+    <div style="border:1px solid var(--border);padding:12px 20px;">
+      <div style="font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Revenue</div>
+      <div style="font-size:18px;color:var(--ok);">${fmtMoney(totalRev)}</div>
+    </div>
+    <div style="border:1px solid var(--border);padding:12px 20px;">
+      <div style="font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Staff Costs</div>
+      <div style="font-size:18px;color:var(--danger);">${fmtMoney(totalStaff)}</div>
+    </div>
+    <div style="border:1px solid var(--border);padding:12px 20px;">
+      <div style="font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Net</div>
+      <div style="font-size:18px;color:${totalNet>=0?'var(--ok)':'var(--danger)'};">${fmtMoney(totalNet)}</div>
+    </div>`;
+};
+
+</script>
+</body>
+</html>
