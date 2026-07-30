@@ -550,8 +550,7 @@ const firebaseConfig = {
   projectId:         "the-nightfly-booking-calendar",
   storageBucket:     "the-nightfly-booking-calendar.firebasestorage.app",
   messagingSenderId: "174133528418",
-  appId:             "1:174133528418:web:81eec584ba5ccc026f4e3b",
-  measurementId:     "G-L894XBCE85"
+  appId:             "1:174133528418:web:81eec584ba5ccc026f4e3b"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
