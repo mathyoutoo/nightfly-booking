@@ -841,6 +841,7 @@ async function getBookingsForMonth(year, month){
 }
 
 function buildCalGrid(containerId, year, month, bookings, onClick){
+  const pad = n => String(n).padStart(2,'0');
   const container = $(containerId);
   container.innerHTML='';
   container.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);border:1px solid var(--border)';
@@ -855,7 +856,7 @@ function buildCalGrid(containerId, year, month, bookings, onClick){
   const first = new Date(year,month,1).getDay();
   const daysInMonth = new Date(year,month+1,0).getDate();
   const prevDays = new Date(year,month,0).getDate();
-  const today = new Date().toISOString().slice(0,10);
+  const today = new Date().toLocaleDateString('en-CA', {timeZone:'America/New_York'});
 
   // group bookings by date
   const byDate={};
@@ -864,9 +865,20 @@ function buildCalGrid(containerId, year, month, bookings, onClick){
   const total = Math.ceil((first+daysInMonth)/7)*7;
   for(let i=0;i<total;i++){
     let day, dateStr, inMonth=true;
-    if(i<first){ day=prevDays-first+i+1; const d=new Date(year,month-1,day); dateStr=d.toISOString().slice(0,10); inMonth=false; }
-    else if(i>=first+daysInMonth){ day=i-first-daysInMonth+1; const d=new Date(year,month+1,day); dateStr=d.toISOString().slice(0,10); inMonth=false; }
-    else{ day=i-first+1; dateStr=new Date(year,month,day).toISOString().slice(0,10); }
+    if(i<first){
+      day=prevDays-first+i+1;
+      const d=new Date(year,month-1,day);
+      dateStr=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+      inMonth=false;
+    } else if(i>=first+daysInMonth){
+      day=i-first-daysInMonth+1;
+      const d=new Date(year,month+1,day);
+      dateStr=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+      inMonth=false;
+    } else {
+      day=i-first+1;
+      dateStr=`${year}-${pad(month+1)}-${pad(day)}`;
+    }
 
     const cell=document.createElement('div');
     const isPast = dateStr < today;
@@ -946,7 +958,7 @@ async function renderTrustedCal(){
     });
     if(!html) html='<p class="empty">No bookings.</p>';
     openPanel(dateStr, html,
-      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="t-new-booking" data-field="nb-date">Book</button>`
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="t-new-booking" data-field="nb-date">Book this date</button>`
     );
   });
 }
@@ -1060,7 +1072,7 @@ async function renderAdminCal(){
     });
     if(!html) html='<p class="empty">No bookings.</p>';
     openPanel(dateStr, html,
-      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="a-new-booking" data-field="anb-date">BOOK</button>`
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="a-new-booking" data-field="anb-date">Book this date</button>`
     );
   });
 }
