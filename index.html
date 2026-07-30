@@ -550,8 +550,7 @@ const firebaseConfig = {
   projectId:         "the-nightfly-booking-calendar",
   storageBucket:     "the-nightfly-booking-calendar.firebasestorage.app",
   messagingSenderId: "174133528418",
-  appId:             "1:174133528418:web:81eec584ba5ccc026f4e3b",
-  measurementId:     "G-L894XBCE85"
+  appId:             "1:174133528418:web:81eec584ba5ccc026f4e3b"
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -773,22 +772,24 @@ $('reset-send-btn').onclick = async () => {
 };
 
 // ── Tab switching ────────────────────────────────────────────────────
+function switchTab(tabId){
+  const tabBtn = document.querySelector(`[data-tab="${tabId}"]`);
+  if(!tabBtn) return;
+  const parent = tabBtn.closest('.screen');
+  parent.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  parent.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  tabBtn.classList.add('active');
+  $(tabId).classList.add('active');
+  if(tabId==='t-my-bookings') loadMyBookings();
+  if(tabId==='a-bookings')    loadAllBookings();
+  if(tabId==='a-equipment')   loadEquipmentAdmin();
+  if(tabId==='a-users')       loadUsers();
+  if(tabId==='a-revenue')     initRevMonth();
+  if(tabId==='a-services')    loadServicesAdmin();
+}
+
 document.querySelectorAll('.tab-btn').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    const tab = btn.dataset.tab;
-    const parent = btn.closest('.screen');
-    parent.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-    parent.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
-    btn.classList.add('active');
-    $(tab).classList.add('active');
-    // lazy loads
-    if(tab==='t-my-bookings') loadMyBookings();
-    if(tab==='a-bookings')    loadAllBookings();
-    if(tab==='a-equipment')   loadEquipmentAdmin();
-    if(tab==='a-users')       loadUsers();
-    if(tab==='a-revenue')     initRevMonth();
-    if(tab==='a-services')    loadServicesAdmin();
-  });
+  btn.addEventListener('click',()=>switchTab(btn.dataset.tab));
 });
 
 // ── Detail panel ─────────────────────────────────────────────────────
@@ -799,6 +800,25 @@ function openPanel(titleText, bodyHTML, actionsHTML=''){
   $('dp-actions').innerHTML=actionsHTML;
   $('detail-panel').classList.add('open');
 }
+
+// Event delegation for all panel action buttons (body + actions)
+$('detail-panel').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-action]');
+  if(!btn) return;
+  const action = btn.dataset.action;
+  const id     = btn.dataset.id;
+  const date   = btn.dataset.date;
+  const tab    = btn.dataset.tab;
+  const field  = btn.dataset.field;
+
+  if(action==='prefill-book'){
+    $('detail-panel').classList.remove('open');
+    switchTab(tab);
+    $(field).value = date;
+  }
+  if(action==='edit')   await window._editBooking(id);
+  if(action==='delete') await _deleteBooking(id);
+});
 
 // ════════════════════════════════════
 // CALENDAR RENDERING (shared)
@@ -916,7 +936,6 @@ async function renderTrustedCal(){
   $('t-cal-title').textContent=MONTHS[m]+' '+y;
   const bookings = await getBookingsForMonth(y,m);
   buildCalGrid('t-cal-grid', y, m, bookings, (dateStr, bs)=>{
-    if(bs.length===0){ openPanel(dateStr,'<p class="empty">No bookings.</p>'); return; }
     let html='';
     bs.forEach(b=>{
       html+=`<div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
@@ -925,7 +944,10 @@ async function renderTrustedCal(){
              <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>
              <hr style="border-color:var(--border);margin:10px 0">`;
     });
-    openPanel(dateStr, html);
+    if(!html) html='<p class="empty">No bookings.</p>';
+    openPanel(dateStr, html,
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="t-new-booking" data-field="nb-date">Book this date</button>`
+    );
   });
 }
 $('t-prev').onclick = ()=>{ tCalMonth.setMonth(tCalMonth.getMonth()-1); renderTrustedCal(); };
@@ -983,13 +1005,11 @@ $('nb-submit').onclick = async () => {
   $('nb-room').selectedIndex=0;
   $('nb-mic-chips').innerHTML=''; $('nb-inst-chips').innerHTML='';
   $('nb-mic-pick').selectedIndex=0; $('nb-inst-pick').selectedIndex=0;
-  // Re-init equipment picker state (clears chip map)
   getNbEquipment = await initEquipmentPickers('nb-mic-pick','nb-mic-chips','nb-inst-pick','nb-inst-chips');
-  // Reset time pickers to default
   nbStartPicker.setValue('09:00'); nbEndPicker.setValue('17:00');
-  // Reset all-day if active
   if(window._nbAllDay()){ $('nb-allday').click(); }
-  renderTrustedCal();
+  await renderTrustedCal();
+  switchTab('t-calendar');
 };
 
 // ════════════════════════════════════
@@ -1022,21 +1042,25 @@ async function renderAdminCal(){
   $('a-cal-title').textContent=MONTHS[m]+' '+y;
   const bookings=await getBookingsForMonth(y,m);
   buildCalGrid('a-cal-grid',y,m,bookings,(dateStr,bs)=>{
-    if(bs.length===0){ openPanel(dateStr,'<p class="empty">No bookings.</p>'); return; }
     let html='';
     bs.forEach(b=>{
-      html+=`<div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
-             <div class="detail-row"><span class="dr-label">Client</span><span class="dr-val">${b.client}</span></div>
-             <div class="detail-row"><span class="dr-label">Time</span><span class="dr-val">${b.startTime}–${b.endTime}</span></div>
-             <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>
-             <div class="detail-row"><span class="dr-label">Billing class</span><span class="dr-val">${b.billingClass||'—'}</span></div>
-             <div class="detail-row"><span class="dr-label">Rate</span><span class="dr-val">${b.rate?fmtMoney(b.rate):'—'}</span></div>
-             <hr style="border-color:var(--border);margin:10px 0">`;
+      html+=`
+        <div style="margin-bottom:12px;border:1px solid var(--border);padding:10px;">
+          <div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
+          <div class="detail-row"><span class="dr-label">Client</span><span class="dr-val">${b.client}</span></div>
+          <div class="detail-row"><span class="dr-label">Time</span><span class="dr-val">${b.startTime}–${b.endTime}</span></div>
+          <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>
+          <div class="detail-row"><span class="dr-label">Billing</span><span class="dr-val">${b.billingClass||'—'}</span></div>
+          <div class="detail-row"><span class="dr-label">Rate</span><span class="dr-val">${b.rate?fmtMoney(b.rate):'—'}</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn ghost" style="font-size:10px;padding:3px 10px;" data-action="edit" data-id="${b.id}">Edit</button>
+            <button class="btn danger" style="font-size:10px;padding:3px 10px;" data-action="delete" data-id="${b.id}">Delete</button>
+          </div>
+        </div>`;
     });
-    const lastB=bs[bs.length-1];
+    if(!html) html='<p class="empty">No bookings.</p>';
     openPanel(dateStr, html,
-      `<button class="btn" onclick="window._editBooking('${lastB.id}')">Edit</button>
-       <button class="btn danger" onclick="window._deleteBooking('${lastB.id}')">Delete</button>`
+      `<button class="btn" data-action="prefill-book" data-date="${dateStr}" data-tab="a-new-booking" data-field="anb-date">Book this date</button>`
     );
   });
 }
@@ -1115,7 +1139,8 @@ $('anb-submit').onclick = async () => {
   if(window._anbAllDay()){ $('anb-allday').click(); }
   document.querySelectorAll('[id^="anb-svc-"]').forEach(cb=>cb.checked=false);
   Array.from($('anb-staff').options).forEach(o=>o.selected=false);
-  renderAdminCal();
+  await renderAdminCal();
+  switchTab('a-calendar');
 };
 
 // ── Booking detail panel ─────────────────────────────────────────────
@@ -1133,22 +1158,25 @@ function openBookingDetail(b, isAdmin){
     <div class="detail-row"><span class="dr-label">Notes</span><span class="dr-val">${b.notes||'—'}</span></div>`;
   }
   const actions = isAdmin
-    ? `<button class="btn" onclick="window._editBooking('${b.id}')">Edit</button>
-       <button class="btn danger" onclick="window._deleteBooking('${b.id}')">Delete</button>`
+    ? `<button class="btn" data-action="edit" data-id="${b.id}">Edit</button>
+       <button class="btn danger" data-action="delete" data-id="${b.id}">Delete</button>`
     : (currentUser&&b.bookedBy===currentUser.uid
-        ? `<button class="btn" onclick="window._editBooking('${b.id}')">Edit</button>
-           <button class="btn danger" onclick="window._deleteBooking('${b.id}')">Cancel booking</button>`
+        ? `<button class="btn" data-action="edit" data-id="${b.id}">Edit</button>
+           <button class="btn danger" data-action="delete" data-id="${b.id}">Cancel booking</button>`
         : '');
   openPanel(b.client, html, actions);
 }
 
-window._deleteBooking = async (id) => {
+// These are called via event delegation on the detail panel
+async function _deleteBooking(id){
   if(!confirm('Delete this booking?')) return;
   await deleteDoc(doc(db,'bookings',id));
   $('detail-panel').classList.remove('open');
   if(currentRole==='admin'){ renderAdminCal(); loadAllBookings(); }
   else { renderTrustedCal(); loadMyBookings(); }
-};
+}
+// Keep window ref for any legacy callers
+window._deleteBooking = _deleteBooking;
 
 window._editBooking = async (bookingId) => {
   const snap = await getDoc(doc(db,'bookings',bookingId));
