@@ -296,6 +296,8 @@
       <div id="t-my-bookings" class="tab-content">
         <p class="section-head">My Bookings</p>
         <div id="t-booking-list" class="booking-list"><p class="loading">Loading…</p></div>
+        <p class="section-head" style="margin-top:32px;">Sessions I'm Staffing</p>
+        <div id="t-staffed-list" class="booking-list"><p class="loading">Loading…</p></div>
       </div>
 
       <div id="t-new-booking" class="tab-content">
@@ -413,7 +415,8 @@
           </div>
           <div class="field">
             <label>Assign staff</label>
-            <select id="anb-staff" multiple style="height:80px"></select>
+            <select id="anb-staff-pick"><option value="">— add a staff member —</option></select>
+            <div id="anb-staff-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
           </div>
           <div class="field">
             <label>Add-on services</label>
@@ -984,17 +987,20 @@ async function loadMyBookings(){
   const q=query(collection(db,'bookings'),where('bookedBy','==',currentUser.uid),orderBy('date','desc'));
   const snap=await getDocs(q);
   const list=$('t-booking-list');
-  if(snap.empty){ list.innerHTML='<p class="empty">No bookings yet.</p>'; return; }
-  list.innerHTML='';
-  snap.docs.forEach(d=>{
-    const b={id:d.id,...d.data()};
-    const card=document.createElement('div');
-    card.className='booking-card';
-    card.innerHTML=`<div class="bc-top"><span class="bc-title">${b.client}</span><span class="bc-date">${b.date}</span></div>
-      <div class="bc-meta"><span class="bc-room chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span> &nbsp; ${b.startTime}–${b.endTime}</div>`;
-    card.onclick=()=>openBookingDetail(b,false);
-    list.appendChild(card);
-  });
+  if(snap.empty){ list.innerHTML='<p class="empty">No bookings yet.</p>'; }
+  else {
+    list.innerHTML='';
+    snap.docs.forEach(d=>{
+      const b={id:d.id,...d.data()};
+      const card=document.createElement('div');
+      card.className='booking-card';
+      card.innerHTML=`<div class="bc-top"><span class="bc-title">${b.client}</span><span class="bc-date">${b.date}</span></div>
+        <div class="bc-meta"><span class="bc-room chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span> &nbsp; ${b.startTime}–${b.endTime}</div>`;
+      card.onclick=()=>openBookingDetail(b,false);
+      list.appendChild(card);
+    });
+  }
+  await loadStaffedBookings();
 }
 
 async function loadAdminMyBookings(){
@@ -1063,16 +1069,16 @@ $('nb-submit').onclick = async () => {
 // ════════════════════════════════════
 // ADMIN VIEW
 // ════════════════════════════════════
-let anbStartPicker, anbEndPicker, getAnbEquipment;
+let anbStartPicker, anbEndPicker, getAnbEquipment, getAnbStaff;
 async function initAdmin(){
   renderAdminCal();
   loadBillingClassesSelect('anb-billing');
   loadServicesCheckboxes('anb-services-list','anb-svc-');
-  loadStaffSelect('anb-staff');
   anbStartPicker = buildTimePicker('anb-start-picker');
   anbEndPicker   = buildTimePicker('anb-end-picker');
   $('anb-date').min = easternDateString();
   getAnbEquipment = await initEquipmentPickers('anb-mic-pick','anb-mic-chips','anb-inst-pick','anb-inst-chips');
+  getAnbStaff = await initStaffPicker('anb-staff-pick','anb-staff-chips');
   let anbAllDay = false;
   $('anb-allday').onclick = () => {
     anbAllDay = !anbAllDay;
@@ -1162,7 +1168,7 @@ $('anb-submit').onclick = async () => {
     rate = await getRateForLabel(billing, room);
   }
 
-  const staffIds=Array.from($('anb-staff').selectedOptions).map(o=>o.value);
+  const staffIds=getAnbStaff();
   const svcIds=getCheckedEquipment('anb-svc-');
 
   await addDoc(collection(db,'bookings'),{
@@ -1185,19 +1191,22 @@ $('anb-submit').onclick = async () => {
   anbStartPicker.setValue('09:00'); anbEndPicker.setValue('17:00');
   if(window._anbAllDay()){ $('anb-allday').click(); }
   document.querySelectorAll('[id^="anb-svc-"]').forEach(cb=>cb.checked=false);
-  Array.from($('anb-staff').options).forEach(o=>o.selected=false);
+  $('anb-staff-chips').innerHTML=''; $('anb-staff-pick').selectedIndex=0;
+  getAnbStaff = await initStaffPicker('anb-staff-pick','anb-staff-chips');
   await renderAdminCal();
   switchTab('a-calendar');
 };
 
 // ── Booking detail panel ─────────────────────────────────────────────
-function openBookingDetail(b, isAdmin){
+async function openBookingDetail(b, isAdmin){
+  const staffNames = await getStaffNames(b.staffIds||[]);
   let html=`
     <div class="detail-row"><span class="dr-label">Client</span><span class="dr-val">${b.client}</span></div>
     <div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
     <div class="detail-row"><span class="dr-label">Date</span><span class="dr-val">${b.date}</span></div>
     <div class="detail-row"><span class="dr-label">Time</span><span class="dr-val">${b.startTime}–${b.endTime}</span></div>
-    <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>`;
+    <div class="detail-row"><span class="dr-label">Booked by</span><span class="dr-val">${b.bookedByName||'—'}</span></div>
+    <div class="detail-row"><span class="dr-label">Staff</span><span class="dr-val">${staffNames.length?staffNames.join(', '):'—'}</span></div>`;
   if(isAdmin){
     html+=`
     <div class="detail-row"><span class="dr-label">Billing class</span><span class="dr-val">${b.billingClass||'—'}</span></div>
@@ -1233,11 +1242,6 @@ window._editBooking = async (bookingId) => {
 
   // Build billing class options for admin from rate card
   if(isAdmin){
-    // Build staff options
-    const uSnap=await getDocs(query(collection(db,'users'),where('role','in',['trusted','admin'])));
-    let staffOptions='';
-    uSnap.docs.forEach(d=>{ staffOptions+=`<option value="${d.id}" ${(b.staffIds||[]).includes(d.id)?'selected':''}>${d.data().displayName||d.data().email||d.id}</option>`; });
-
     const formHtml=`
       <div class="field"><label>Client / Project</label><input type="text" id="edit-client" value="${b.client||''}"></div>
       <div class="field"><label>Studio</label><select id="edit-room">
@@ -1258,7 +1262,10 @@ window._editBooking = async (bookingId) => {
       </div>
       <div class="field"><label>Billing class</label><select id="edit-billing"><option value="">— select billing class —</option></select></div>
       <div class="field"><label>Rate (override)</label><input type="number" id="edit-rate" value="${b.rate||''}" min="0" step="0.01"></div>
-      <div class="field"><label>Assign staff</label><select id="edit-staff" multiple style="height:80px">${staffOptions}</select></div>
+      <div class="field"><label>Assign staff</label>
+        <select id="edit-staff-pick"><option value="">— add a staff member —</option></select>
+        <div id="edit-staff-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
       <div class="msg" id="edit-msg"></div>`;
 
     openPanel('Edit Booking', formHtml,
@@ -1273,6 +1280,8 @@ window._editBooking = async (bookingId) => {
       $('edit-rate').value='';
     });
     wireRateAutofill('edit-billing','edit-rate');
+    // Init staff picker pre-filled with existing staff
+    let getEditStaff = await initStaffPicker('edit-staff-pick','edit-staff-chips', b.staffIds||[]);
 
   } else {
     const formHtml=`
@@ -1353,7 +1362,7 @@ window._editBooking = async (bookingId) => {
       }
       updates.billingClass = billing||null;
       updates.rate = rate||null;
-      updates.staffIds = Array.from($('edit-staff').selectedOptions).map(o=>o.value);
+      updates.staffIds = getEditStaff();
     }
 
     await updateDoc(doc(db,'bookings',bookingId), updates);
@@ -1757,15 +1766,108 @@ async function loadServicesCheckboxes(containerId, prefix){
 // ════════════════════════════════════
 // STAFF
 // ════════════════════════════════════
-async function loadStaffSelect(selectId){
-  const sel=$(selectId); if(!sel) return;
+let _staffCache = null;
+async function getStaffCache(){
+  if(_staffCache) return _staffCache;
   const snap=await getDocs(query(collection(db,'users'),where('role','in',['trusted','admin'])));
-  snap.docs.forEach(d=>{
-    const u=d.data();
+  _staffCache=snap.docs.map(d=>({id:d.id,...d.data()}));
+  return _staffCache;
+}
+
+async function initStaffPicker(pickerId, chipsId, preselected=[]){
+  const staff = await getStaffCache();
+  const sel=$(pickerId);
+  sel.innerHTML='<option value="">— add a staff member —</option>';
+  staff.forEach(u=>{
     const o=document.createElement('option');
-    o.value=d.id; o.textContent=u.displayName||u.email||d.id;
+    o.value=u.id; o.textContent=u.displayName||u.email||u.id;
     sel.appendChild(o);
   });
+
+  const state = new Map();
+  preselected.forEach(uid=>{
+    const u=staff.find(s=>s.id===uid);
+    if(u) state.set(uid, u.displayName||u.email||uid);
+  });
+
+  function renderChips(){
+    const container=$(chipsId); container.innerHTML='';
+    state.forEach((name,uid)=>{
+      const chip=document.createElement('div'); chip.className='eq-chip';
+      chip.innerHTML=`<span>${name}</span><button class="eq-remove" data-id="${uid}" title="Remove">✕</button>`;
+      chip.querySelector('.eq-remove').onclick=e=>{ state.delete(e.currentTarget.dataset.id); renderChips(); };
+      container.appendChild(chip);
+    });
+  }
+
+  sel.addEventListener('change',()=>{
+    const uid=sel.value; if(!uid) return;
+    const u=staff.find(s=>s.id===uid);
+    if(u && !state.has(uid)) state.set(uid, u.displayName||u.email||uid);
+    sel.value='';
+    renderChips();
+  });
+
+  renderChips();
+  return ()=>[...state.keys()];
+}
+
+// Get staff display names for a list of UIDs
+async function getStaffNames(uids){
+  if(!uids||!uids.length) return [];
+  const staff = await getStaffCache();
+  return uids.map(uid=>{
+    const u=staff.find(s=>s.id===uid);
+    return u ? (u.displayName||u.email||uid) : uid;
+  });
+}
+
+// Load sessions where current user is assigned as staff
+async function loadStaffedBookings(){
+  if(!currentUser) return;
+  const list=$('t-staffed-list');
+  const q=query(collection(db,'bookings'),where('staffIds','array-contains',currentUser.uid),orderBy('date','desc'));
+  try {
+    const snap=await getDocs(q);
+    if(snap.empty){ list.innerHTML='<p class="empty">No staffed sessions yet.</p>'; return; }
+    list.innerHTML='';
+    snap.docs.forEach(d=>{
+      const b={id:d.id,...d.data()};
+      const card=document.createElement('div');
+      card.className='booking-card';
+      card.innerHTML=`<div class="bc-top"><span class="bc-title">${b.client}</span><span class="bc-date">${b.date}</span></div>
+        <div class="bc-meta"><span class="bc-room chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span> &nbsp; ${b.startTime}–${b.endTime}</div>`;
+      card.onclick=()=>openStaffedBookingDetail(b);
+      list.appendChild(card);
+    });
+  } catch(e){
+    list.innerHTML='<p class="empty">Could not load staffed sessions.</p>';
+    console.error(e);
+  }
+}
+
+// Limited detail view for staffed bookings
+async function openStaffedBookingDetail(b){
+  const eqNames = await getEquipmentNames(b.equipmentReservations||[]);
+  let html=`
+    <div class="detail-row"><span class="dr-label">Artist</span><span class="dr-val">${b.client}</span></div>
+    <div class="detail-row"><span class="dr-label">Date</span><span class="dr-val">${b.date}</span></div>
+    <div class="detail-row"><span class="dr-label">Time</span><span class="dr-val">${b.startTime}–${b.endTime}</span></div>
+    <div class="detail-row"><span class="dr-label">Studio</span><span class="dr-val"><span class="chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span></span></div>
+    <div class="detail-row"><span class="dr-label">Equipment</span><span class="dr-val">${eqNames.length?eqNames.join(', '):'—'}</span></div>
+    <div class="detail-row"><span class="dr-label">Notes</span><span class="dr-val">${b.notes||'—'}</span></div>`;
+  openPanel(b.client, html);
+}
+
+// Helper: get equipment names from reservations array
+async function getEquipmentNames(reservations){
+  if(!reservations||!reservations.length) return [];
+  const names=[];
+  for(const r of reservations){
+    const snap=await getDoc(doc(db,'equipment',r.id));
+    if(snap.exists()) names.push(snap.data().name+(r.qty>1?` ×${r.qty}`:''));
+  }
+  return names;
 }
 
 // ════════════════════════════════════
