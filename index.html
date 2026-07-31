@@ -216,6 +216,9 @@
       &nbsp;|&nbsp;
       <button class="link-btn" id="logout-btn">Log out</button>
     </div>
+    <div id="guest-bar" style="display:none">
+      <button class="link-btn" id="header-signin-btn">Sign in</button>
+    </div>
   </header>
 
   <main>
@@ -495,15 +498,11 @@
 
       <!-- Services -->
       <div id="a-services" class="tab-content">
-        <p class="section-head">Add-on Services &amp; Rate Card</p>
+        <p class="section-head">Rate Card &amp; Add-on Services</p>
         <div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start;">
-          <div class="form-block">
-            <p style="font-size:11px;color:var(--muted);margin-bottom:12px;">Billing Classes</p>
-            <div class="field"><label>Label</label><input type="text" id="bc-label" placeholder="Studio A Trusted Day Rate" /></div>
-            <div class="field"><label>Default rate ($)</label><input type="number" id="bc-rate" min="0" step="0.01" /></div>
-            <button class="btn" id="bc-add">Add Billing Class</button>
-            <div class="msg" id="bc-msg"></div>
-            <div id="bc-list" style="margin-top:16px;"></div>
+          <div class="form-block" style="min-width:260px;">
+            <p style="font-size:11px;color:var(--muted);margin-bottom:12px;">Rate Card <span style="color:var(--muted);font-size:10px;">(edit in Google Sheets to update)</span></p>
+            <div id="bc-list"></div>
           </div>
           <div class="form-block">
             <p style="font-size:11px;color:var(--muted);margin-bottom:12px;">Add-on Services</p>
@@ -731,6 +730,7 @@ onAuthStateChanged(auth, async user => {
     currentRole   = profile?.role || 'trusted';
     currentUserDoc= profile;
     $('user-bar').style.display='flex';
+    $('guest-bar').style.display='none';
     $('user-display').textContent = profile?.displayName || user.email;
     if(currentRole==='admin') { show('screen-admin'); initAdmin(); }
     else                      { show('screen-trusted'); initTrusted(); }
@@ -755,7 +755,13 @@ $('login-btn').onclick = async () => {
 $('guest-btn').onclick = () => {
   show('screen-guest');
   $('user-bar').style.display='none';
+  $('guest-bar').style.display='flex';
   renderGuestCal();
+};
+
+$('header-signin-btn').onclick = () => {
+  $('guest-bar').style.display='none';
+  show('screen-login');
 };
 
 $('logout-btn').onclick = () => { signOut(auth); show('screen-login'); };
@@ -1003,9 +1009,13 @@ $('nb-submit').onclick = async () => {
   if(eqConflict){ msg('nb-msg','Conflict: '+eqConflict); return; }
 
   const profile = await getUserRole(currentUser.uid);
+  // Auto-assign trusted rate
+  const trustedRate = await getRateForLabel(`Studio ${room} — Trusted Day`, room);
   await addDoc(collection(db,'bookings'),{
     client, room, date, startTime:start, endTime:end,
     notes: $('nb-notes').value.trim(),
+    billingClass: `Studio ${room} — Trusted Day`,
+    rate: trustedRate||null,
     bookedBy: currentUser.uid,
     bookedByName: profile?.displayName || currentUser.email,
     equipmentReservations: eqReservations,
@@ -1120,11 +1130,10 @@ $('anb-submit').onclick = async () => {
   const eqConflict=await checkEquipmentConflict(eqReservations,date,start,end,null);
   if(eqConflict){ msg('anb-msg','Conflict: '+eqConflict); return; }
 
-  // resolve rate from billing class if not overridden
+  // resolve rate from sheet rate card if not manually overridden
   let rate = rateRaw ? parseFloat(rateRaw) : null;
   if(!rate && billing){
-    const bcSnap=await getDocs(query(collection(db,'billingClasses'),where('label','==',billing)));
-    if(!bcSnap.empty) rate=bcSnap.docs[0].data().rate;
+    rate = await getRateForLabel(billing, room);
   }
 
   const staffIds=Array.from($('anb-staff').selectedOptions).map(o=>o.value);
@@ -1196,47 +1205,74 @@ window._editBooking = async (bookingId) => {
   const b = {id:snap.id,...snap.data()};
   const isAdmin = currentRole==='admin';
 
-  // Build billing class options for admin
-  let bcOptions='<option value="">— select —</option>';
+  // Build billing class options for admin from rate card
   if(isAdmin){
-    const bcSnap=await getDocs(collection(db,'billingClasses'));
-    bcSnap.docs.forEach(d=>{ bcOptions+=`<option value="${d.data().label}" ${b.billingClass===d.data().label?'selected':''}>${d.data().label} (${fmtMoney(d.data().rate)})</option>`; });
-  }
-
-  // Build staff options for admin
-  let staffOptions='';
-  if(isAdmin){
+    // Build staff options
     const uSnap=await getDocs(query(collection(db,'users'),where('role','in',['trusted','admin'])));
+    let staffOptions='';
     uSnap.docs.forEach(d=>{ staffOptions+=`<option value="${d.id}" ${(b.staffIds||[]).includes(d.id)?'selected':''}>${d.data().displayName||d.data().email||d.id}</option>`; });
+
+    const formHtml=`
+      <div class="field"><label>Client / Project</label><input type="text" id="edit-client" value="${b.client||''}"></div>
+      <div class="field"><label>Studio</label><select id="edit-room">
+        <option value="A" ${b.room==='A'?'selected':''}>Studio A</option>
+        <option value="B" ${b.room==='B'?'selected':''}>Studio B</option>
+      </select></div>
+      <div class="field"><label>Date</label><input type="date" id="edit-date" value="${b.date||''}" min="${easternDateString()}"></div>
+      <div class="field"><label>Start time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-start-picker"></div></div>
+      <div class="field"><label>End time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-end-picker"></div></div>
+      <div class="field"><label>Notes</label><textarea id="edit-notes">${b.notes||''}</textarea></div>
+      <div class="field"><label>Microphones</label>
+        <select id="edit-mic-pick"><option value="">— add a microphone —</option></select>
+        <div id="edit-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <div class="field"><label>Instruments &amp; Amps</label>
+        <select id="edit-inst-pick"><option value="">— add an instrument or amp —</option></select>
+        <div id="edit-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <div class="field"><label>Billing class</label><select id="edit-billing"><option value="">— select billing class —</option></select></div>
+      <div class="field"><label>Rate (override)</label><input type="number" id="edit-rate" value="${b.rate||''}" min="0" step="0.01"></div>
+      <div class="field"><label>Assign staff</label><select id="edit-staff" multiple style="height:80px">${staffOptions}</select></div>
+      <div class="msg" id="edit-msg"></div>`;
+
+    openPanel('Edit Booking', formHtml,
+      `<button class="btn" id="edit-save-btn">Save changes</button>
+       <button class="btn ghost" id="edit-cancel-btn">Cancel</button>`);
+
+    // Populate billing class select from sheet, pre-select current
+    await populateBillingSelect('edit-billing', b.room, b.billingClass||'');
+    // Repopulate when studio changes
+    $('edit-room').addEventListener('change', ()=>{
+      populateBillingSelect('edit-billing', $('edit-room').value);
+      $('edit-rate').value='';
+    });
+    wireRateAutofill('edit-billing','edit-rate');
+
+  } else {
+    const formHtml=`
+      <div class="field"><label>Client / Project</label><input type="text" id="edit-client" value="${b.client||''}"></div>
+      <div class="field"><label>Studio</label><select id="edit-room">
+        <option value="A" ${b.room==='A'?'selected':''}>Studio A</option>
+        <option value="B" ${b.room==='B'?'selected':''}>Studio B</option>
+      </select></div>
+      <div class="field"><label>Date</label><input type="date" id="edit-date" value="${b.date||''}" min="${easternDateString()}"></div>
+      <div class="field"><label>Start time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-start-picker"></div></div>
+      <div class="field"><label>End time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-end-picker"></div></div>
+      <div class="field"><label>Notes</label><textarea id="edit-notes">${b.notes||''}</textarea></div>
+      <div class="field"><label>Microphones</label>
+        <select id="edit-mic-pick"><option value="">— add a microphone —</option></select>
+        <div id="edit-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <div class="field"><label>Instruments &amp; Amps</label>
+        <select id="edit-inst-pick"><option value="">— add an instrument or amp —</option></select>
+        <div id="edit-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <div class="msg" id="edit-msg"></div>`;
+
+    openPanel('Edit Booking', formHtml,
+      `<button class="btn" id="edit-save-btn">Save changes</button>
+       <button class="btn ghost" id="edit-cancel-btn">Cancel</button>`);
   }
-
-  const formHtml=`
-    <div class="field"><label>Client / Project</label><input type="text" id="edit-client" value="${b.client||''}"></div>
-    <div class="field"><label>Studio</label><select id="edit-room">
-      <option value="A" ${b.room==='A'?'selected':''}>Studio A</option>
-      <option value="B" ${b.room==='B'?'selected':''}>Studio B</option>
-    </select></div>
-    <div class="field"><label>Date</label><input type="date" id="edit-date" value="${b.date||''}" min="${easternDateString()}"></div>
-    <div class="field"><label>Start time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-start-picker"></div></div>
-    <div class="field"><label>End time <span style="color:var(--muted);font-size:10px;">Eastern Time</span></label><div class="time-picker" id="edit-end-picker"></div></div>
-    <div class="field"><label>Notes</label><textarea id="edit-notes">${b.notes||''}</textarea></div>
-    <div class="field"><label>Microphones</label>
-      <select id="edit-mic-pick"><option value="">— add a microphone —</option></select>
-      <div id="edit-mic-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
-    </div>
-    <div class="field"><label>Instruments &amp; Amps</label>
-      <select id="edit-inst-pick"><option value="">— add an instrument or amp —</option></select>
-      <div id="edit-inst-chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;"></div>
-    </div>
-    ${isAdmin?`
-    <div class="field"><label>Billing class</label><select id="edit-billing">${bcOptions}</select></div>
-    <div class="field"><label>Rate (override)</label><input type="number" id="edit-rate" value="${b.rate||''}" min="0" step="0.01"></div>
-    <div class="field"><label>Assign staff</label><select id="edit-staff" multiple style="height:80px">${staffOptions}</select></div>`:''}
-    <div class="msg" id="edit-msg"></div>`;
-
-  openPanel('Edit Booking', formHtml,
-    `<button class="btn" id="edit-save-btn">Save changes</button>
-     <button class="btn ghost" id="edit-cancel-btn">Cancel</button>`);
 
   // Wire time pickers
   const editStart = buildTimePicker('edit-start-picker');
@@ -1287,8 +1323,7 @@ window._editBooking = async (bookingId) => {
       const rateRaw = $('edit-rate').value;
       let rate = rateRaw ? parseFloat(rateRaw) : null;
       if(!rate && billing){
-        const bcSnap=await getDocs(query(collection(db,'billingClasses'),where('label','==',billing)));
-        if(!bcSnap.empty) rate=bcSnap.docs[0].data().rate;
+        rate = await getRateForLabel(billing, room);
       }
       updates.billingClass = billing||null;
       updates.rate = rate||null;
@@ -1496,32 +1531,142 @@ window._editEqNote = async (id, current) => {
 };
 
 // ════════════════════════════════════
-// BILLING CLASSES
+// RATE CARD — Google Sheets
 // ════════════════════════════════════
-async function loadBillingClassesSelect(selectId){
+const SHEETS_API_KEY   = 'AIzaSyCHhRO-IeFrDKmXhCwpnSa35USbwu3eUFU';
+const SHEET_ID         = '1SNveunRpMGHZZotS47XQaNeVl2RGk9Ex0795qMpod7s';
+const SHEET_RANGE      = 'Sheet1!A1:C10';
+
+let _rateCardCache = null;
+
+// Returns array of { label, studioA, studioB }
+async function fetchRateCard(){
+  if(_rateCardCache) return _rateCardCache;
+  try {
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_RANGE}?key=${SHEETS_API_KEY}`;
+    const res  = await fetch(url);
+    const json = await res.json();
+    const rows = json.values || [];
+    // Skip header row, parse each tier row
+    _rateCardCache = rows.slice(1).filter(r=>r[0]).map(r=>({
+      label:   r[0].trim(),
+      studioA: parseFloat((r[1]||'0').replace(/[$,]/g,'')),
+      studioB: parseFloat((r[2]||'0').replace(/[$,]/g,''))
+    }));
+  } catch(e){
+    console.error('Rate card fetch failed:', e);
+    _rateCardCache = [];
+  }
+  return _rateCardCache;
+}
+
+// Build billing class label list for a given studio (A or B)
+// Returns [{ label, rate }, ...]
+async function getBillingClassesForStudio(studio){
+  const card = await fetchRateCard();
+  const classes = [];
+  card.forEach(tier=>{
+    // Day rate
+    classes.push({
+      label: `Studio ${studio} — ${tier.label} Day`,
+      rate:  studio==='A' ? tier.studioA : tier.studioB
+    });
+    // Half-day only for Cold
+    if(tier.label.toLowerCase()==='cold'){
+      classes.push({
+        label: `Studio ${studio} — ${tier.label} Half-Day`,
+        rate:  studio==='A' ? tier.studioA/2 : tier.studioB/2
+      });
+    }
+  });
+  return classes;
+}
+
+// Populate a billing class <select> based on currently selected studio
+async function populateBillingSelect(selectId, studio, currentLabel=''){
   const sel=$(selectId); if(!sel) return;
-  const snap=await getDocs(collection(db,'billingClasses'));
-  snap.docs.forEach(d=>{
+  const classes = await getBillingClassesForStudio(studio);
+  sel.innerHTML='<option value="">— select billing class —</option>';
+  classes.forEach(bc=>{
     const o=document.createElement('option');
-    o.value=d.data().label; o.textContent=`${d.data().label} (${fmtMoney(d.data().rate)})`;
+    o.value=bc.label;
+    o.dataset.rate=bc.rate;
+    o.textContent=`${bc.label} (${fmtMoney(bc.rate)})`;
+    if(bc.label===currentLabel) o.selected=true;
     sel.appendChild(o);
   });
 }
 
-async function loadServicesAdmin(){
-  // billing classes
-  const bcSnap=await getDocs(collection(db,'billingClasses'));
-  const bcList=$('bc-list'); bcList.innerHTML='';
-  bcSnap.docs.forEach(d=>{
-    const row=document.createElement('div');
-    row.className='detail-row';
-    row.innerHTML=`<span class="dr-label">${d.data().label}</span>
-      <span class="dr-val" style="display:flex;gap:8px;align-items:center;">
-        ${fmtMoney(d.data().rate)}
-        <button class="btn danger" style="padding:2px 8px;font-size:10px;" onclick="window._deleteBC('${d.id}')">Remove</button>
-      </span>`;
-    bcList.appendChild(row);
+// Auto-fill rate field when billing class changes
+function wireRateAutofill(selectId, rateFieldId){
+  const sel=$(selectId); if(!sel) return;
+  sel.addEventListener('change',()=>{
+    const opt=sel.options[sel.selectedIndex];
+    if(opt && opt.dataset.rate && !$(rateFieldId).value){
+      $(rateFieldId).value=parseFloat(opt.dataset.rate).toFixed(2);
+    }
   });
+}
+
+// Lookup rate by label (for submit handlers)
+async function getRateForLabel(label, studio){
+  const classes = await getBillingClassesForStudio(studio);
+  const match = classes.find(bc=>bc.label===label);
+  return match ? match.rate : null;
+}
+
+async function loadBillingClassesSelect(selectId){
+  // Called at init with no studio context yet — populate for Studio A by default
+  await populateBillingSelect(selectId, 'A');
+  // Wire studio change to repopulate
+  const roomSelId = selectId==='anb-billing' ? 'anb-room' : null;
+  if(roomSelId && $(roomSelId)){
+    $(roomSelId).addEventListener('change', ()=>{
+      populateBillingSelect(selectId, $(roomSelId).value);
+      const rateField = selectId==='anb-billing' ? 'anb-rate' : null;
+      if(rateField) $(rateField).value='';
+    });
+  }
+  const rateField = selectId==='anb-billing' ? 'anb-rate' : null;
+  if(rateField) wireRateAutofill(selectId, rateField);
+}
+
+async function loadServicesAdmin(){
+  // billing classes — pull live from sheet
+  const bcList=$('bc-list'); bcList.innerHTML='<span style="color:var(--muted);font-size:11px;">Loading rate card…</span>';
+  const card = await fetchRateCard();
+  bcList.innerHTML='';
+  if(card.length===0){
+    bcList.innerHTML='<span style="color:var(--danger);font-size:11px;">Could not load rate card from Google Sheets.</span>';
+  } else {
+    ['A','B'].forEach(studio=>{
+      const hd=document.createElement('div');
+      hd.style.cssText='font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px;';
+      hd.textContent=`Studio ${studio}`;
+      bcList.appendChild(hd);
+      card.forEach(tier=>{
+        const rate = studio==='A' ? tier.studioA : tier.studioB;
+        const halfRate = rate/2;
+        // Day rate row
+        const row=document.createElement('div');
+        row.className='detail-row';
+        row.innerHTML=`<span class="dr-label">Studio ${studio} — ${tier.label} Day</span><span class="dr-val">${fmtMoney(rate)}</span>`;
+        bcList.appendChild(row);
+        // Half-day row for Cold only
+        if(tier.label.toLowerCase()==='cold'){
+          const hrow=document.createElement('div');
+          hrow.className='detail-row';
+          hrow.innerHTML=`<span class="dr-label">Studio ${studio} — ${tier.label} Half-Day</span><span class="dr-val">${fmtMoney(halfRate)}</span>`;
+          bcList.appendChild(hrow);
+        }
+      });
+    });
+    const note=document.createElement('p');
+    note.style.cssText='font-size:10px;color:var(--muted);margin-top:10px;';
+    note.textContent='Rates pulled live from Google Sheets. Edit the sheet to update.';
+    bcList.appendChild(note);
+  }
+
   // services
   const svcSnap=await getDocs(collection(db,'services'));
   const svcList=$('svc-list'); svcList.innerHTML='';
@@ -1531,7 +1676,7 @@ async function loadServicesAdmin(){
     row.innerHTML=`<span class="dr-label">${d.data().name}</span>
       <span class="dr-val" style="display:flex;gap:8px;align-items:center;">
         ${fmtMoney(d.data().price)}
-        <button class="btn danger" style="padding:2px 8px;font-size:10px;" onclick="window._deleteSvc('${d.id}')">Remove</button>
+        <button class="btn danger" style="padding:2px 8px;font-size:10px;" data-action="delete-svc" data-id="${d.id}">Remove</button>
       </span>`;
     svcList.appendChild(row);
   });
