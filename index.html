@@ -351,12 +351,13 @@
     <div id="screen-admin" class="screen">
       <div class="tabs">
         <button class="tab-btn active" data-tab="a-calendar">Calendar</button>
-        <button class="tab-btn" data-tab="a-bookings">All Bookings</button>
+        <button class="tab-btn" data-tab="a-my-bookings">My Bookings</button>
         <button class="tab-btn" data-tab="a-new-booking">New Booking</button>
+        <button class="tab-btn" data-tab="a-bookings">All Bookings</button>
         <button class="tab-btn" data-tab="a-revenue">Revenue</button>
         <button class="tab-btn" data-tab="a-equipment">Equipment</button>
-        <button class="tab-btn" data-tab="a-users">Users</button>
         <button class="tab-btn" data-tab="a-services">Services</button>
+        <button class="tab-btn" data-tab="a-users">Users</button>
       </div>
 
       <!-- Calendar -->
@@ -367,6 +368,12 @@
           <button class="btn ghost" id="a-next">&rarr;</button>
         </div>
         <div id="a-cal-grid"></div>
+      </div>
+
+      <!-- My Bookings (admin) -->
+      <div id="a-my-bookings" class="tab-content">
+        <p class="section-head">My Bookings</p>
+        <div id="a-my-booking-list" class="booking-list"><p class="loading">Loading…</p></div>
       </div>
 
       <!-- All Bookings -->
@@ -787,6 +794,7 @@ function switchTab(tabId){
   tabBtn.classList.add('active');
   $(tabId).classList.add('active');
   if(tabId==='t-my-bookings') loadMyBookings();
+  if(tabId==='a-my-bookings') loadAdminMyBookings();
   if(tabId==='a-bookings')    loadAllBookings();
   if(tabId==='a-equipment')   loadEquipmentAdmin();
   if(tabId==='a-users')       loadUsers();
@@ -985,6 +993,24 @@ async function loadMyBookings(){
     card.innerHTML=`<div class="bc-top"><span class="bc-title">${b.client}</span><span class="bc-date">${b.date}</span></div>
       <div class="bc-meta"><span class="bc-room chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span> &nbsp; ${b.startTime}–${b.endTime}</div>`;
     card.onclick=()=>openBookingDetail(b,false);
+    list.appendChild(card);
+  });
+}
+
+async function loadAdminMyBookings(){
+  if(!currentUser) return;
+  const q=query(collection(db,'bookings'),where('bookedBy','==',currentUser.uid),orderBy('date','desc'));
+  const snap=await getDocs(q);
+  const list=$('a-my-booking-list');
+  if(snap.empty){ list.innerHTML='<p class="empty">No bookings yet.</p>'; return; }
+  list.innerHTML='';
+  snap.docs.forEach(d=>{
+    const b={id:d.id,...d.data()};
+    const card=document.createElement('div');
+    card.className='booking-card';
+    card.innerHTML=`<div class="bc-top"><span class="bc-title">${b.client}</span><span class="bc-date">${b.date}</span></div>
+      <div class="bc-meta"><span class="bc-room chip ${b.room==='A'?'a':'b'}">Studio ${b.room}</span> &nbsp; ${b.startTime}–${b.endTime} &nbsp; | &nbsp; ${b.billingClass||'no billing class'} &nbsp; | &nbsp; ${b.rate?fmtMoney(b.rate):'no rate'}</div>`;
+    card.onclick=()=>openBookingDetail(b,true);
     list.appendChild(card);
   });
 }
