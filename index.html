@@ -1727,17 +1727,6 @@ async function loadServicesAdmin(){
   });
 }
 
-$('bc-add').onclick = async () => {
-  const label=$('bc-label').value.trim();
-  const rate=parseFloat($('bc-rate').value);
-  if(!label||isNaN(rate)){ msg('bc-msg','Label and rate required.'); return; }
-  await addDoc(collection(db,'billingClasses'),{label,rate});
-  msg('bc-msg','Added.','ok');
-  $('bc-label').value=''; $('bc-rate').value='';
-  loadServicesAdmin();
-};
-window._deleteBC = async id => { await deleteDoc(doc(db,'billingClasses',id)); loadServicesAdmin(); };
-
 $('svc-add').onclick = async () => {
   const name=$('svc-name').value.trim();
   const price=parseFloat($('svc-price').value);
